@@ -19,6 +19,7 @@ No build step is needed. The page loads Google Fonts (Fraunces, Manrope) from th
 - **Palette:** warm sand paper, peacock teal and marigold, with deep teal for the Vastu section and footer.
 - **Type:** Fraunces (display serif) for headings, Manrope for body text and small labels.
 - **Brand mark:** an orbit-and-sun icon drawn in SVG, with the wordmark "Kavita Patidar · Numerology & Vastu".
+- **Browser icon:** Kavita's own portrait (cropped square) is used as the tab icon, phone home-screen icon and shortcut icon.
 - **Hero 3D — Navagraha orrery** (`#orrery`): an interactive three.js model with the Sun (number 1) and eight planets (numbers 2–9) on tilted orbits, number labels, orbit lines, a ring for Saturn and a glowing selection halo. Drag to turn the sky, tap a planet or its number to read its meaning. Entering a birth date highlights the root and destiny planets.
 - **Vastu 3D — Disha Chakra** (`#vastuChart`): a nine-zone direction wheel with eight teal wedges around a central hub, a brass rim and a north arrow. Drag to turn the wheel, tap a wedge or the hub to update the zone panel.
 - Both 3D models fall back gracefully: the orrery switches to a 2D canvas drawing if WebGL is unavailable or the device struggles, and the Vastu section hides the stage if WebGL is missing.
@@ -32,7 +33,7 @@ No build step is needed. The page loads Google Fonts (Fraunces, Manrope) from th
 | `script.js` | Site content/config at the top, then tabs, fees, reviews, root/destiny calculator, the planet orrery and the Vastu wheel |
 | `vendor/three.min.js` | three.js r128 (MIT), used for the two 3D models |
 | `assets/kavita-portrait.jpg` | Portrait shown in the About section |
-| `assets/favicon.svg` | Teal and marigold orbit favicon |
+| `assets/favicon-32.png`, `favicon-192.png`, `favicon-512.png`, `apple-touch-icon.png` | Browser tab and home-screen icons: a square crop of Kavita's portrait |
 
 ## What to edit
 
