@@ -17,17 +17,6 @@ const FEES = [ // set price to e.g. "₹2,100" – leave "" to show "Ask on What
 const REVIEWS_URL = ""; // paste your Google Apps Script web app URL here so client reviews appear automatically
 const TESTIMONIALS = [ // add real client reviews here: {name:"", area:"", stars:5, text:""}
 ];
-/* Sample cards show what the reviews wall looks like before real reviews are added.
-   They are clearly marked "Sample" on the page. Set DEMO_REVIEWS to false to hide them. */
-const DEMO_REVIEWS = true;
-const SAMPLE_REVIEWS = [
- {sample:true, name:"Client name", area:"Profession & Finance", stars:5, text:"Your client's words will appear here — what they asked about, and what became clearer after the consultation."},
- {sample:true, name:"Client name", area:"Medical Numerology", stars:5, text:"A short quote about how the reading helped them understand their health patterns and take better care."},
- {sample:true, name:"Client name", area:"Relationship & Marriage", stars:4, text:"Room for a couple's experience: matching, timing, or clarity about a relationship decision."},
- {sample:true, name:"Client name", area:"Vastu – Home", stars:5, text:"Where a home or shop plan was studied, and the changes a client was able to make."},
- {sample:true, name:"Client name", area:"Property & Vehicle", stars:5, text:"Share how timing advice helped with a property purchase, loan or new vehicle."},
- {sample:true, name:"Client name", area:"Education", stars:5, text:"A parent's note about the learning guidance they received for their child."}
-];
 /* =========================================== */
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -119,16 +108,20 @@ if (ADDRESS) {
 /* Reviews */
 const quotes = document.getElementById('quotes');
 let live = [];
-const card = (t, sample) => { const st = Math.min(5, Math.max(1, parseInt(t.stars) || 5)); return `<blockquote class="q">${sample?'<span class="sample-pill">Sample</span>':''}<div class="st" aria-label="${st} out of 5">${'★'.repeat(st)}${'☆'.repeat(5-st)}</div><p>“${esc(t.text)}”</p><footer>${esc(t.name)}${t.area?' · '+esc(t.area):''}</footer></blockquote>`; };
+const card = t => { const st = Math.min(5, Math.max(1, parseInt(t.stars) || 5)); return `<blockquote class="q"><div class="st" aria-label="${st} out of 5">${'★'.repeat(st)}${'☆'.repeat(5-st)}</div><p>“${esc(t.text)}”</p><footer>${esc(t.name)}${t.area?' · '+esc(t.area):''}</footer></blockquote>`; };
+/* Real reviews only. Until a review exists, the wall stays hidden and the review form is shown on its own. */
 const drawQuotes = (loading) => {
- const samples = DEMO_REVIEWS ? SAMPLE_REVIEWS : [];
- const all = [...live, ...TESTIMONIALS, ...samples];
+ const rv = quotes.parentElement, sec = quotes.closest('section'), all = [...live, ...TESTIMONIALS];
+ const solo = !all.length && !loading;
+ if (sec) sec.classList.toggle('reviews-solo', solo);
+ if (rv) rv.classList.toggle('rv-solo', solo);
  if (!all.length) {
-  quotes.innerHTML = `<div class="empty"><strong>${loading?'Loading reviews…':'Be the first to share a review'}</strong>${loading?'':'Had a consultation with Kavita? Use the form to share how it went.'}</div>`;
+  quotes.hidden = !loading;
+  quotes.innerHTML = loading ? '<div class="empty"><strong>Loading reviews…</strong></div>' : '';
   return;
  }
- const note = samples.length ? `<div class="sample-note"><strong>Layout preview:</strong><span>sample cards only — replace them with real client reviews before going live.</span></div>` : '';
- quotes.innerHTML = note + all.map(t => card(t, !!t.sample)).join('');
+ quotes.hidden = false;
+ quotes.innerHTML = all.map(card).join('');
 };
 /* Reviews go live automatically when REVIEWS_URL is set and the site is hosted (not inside an in-app viewer) */
 const autoReviews = !!REVIEWS_URL && !framed;
@@ -535,7 +528,7 @@ const whenLoaded = () => { (document.fonts ? Promise.race([document.fonts.ready,
 if (document.readyState === 'complete') whenLoaded(); else addEventListener('load', whenLoaded);
 setTimeout(start, 3500);
 
-/* ===== Vedic Numerology Dashboard sign-in (browser-local demo) ===== */
+/* ===== Vedic Numerology Dashboard sign-in ===== */
 const AUTH_KEY = 'kp_auth_v1', DEMO_USER = 'kavita123', DEMO_PASS = '123';
 const getAuth = () => { try { const a = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); return a && a.name ? a : null; } catch (e) { return null; } };
 const setAuth = a => { try { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); } catch (e) {} };
@@ -544,7 +537,7 @@ if (loginBtn && authModal) {
  const authCard = authModal.querySelector('.auth-card'), authClose = document.getElementById('authClose'), authForm = document.getElementById('authForm');
  const authUser = document.getElementById('authUser'), authPass = document.getElementById('authPass'), authErr = document.getElementById('authErr');
  const passToggle = document.getElementById('passToggle'), googleBtn = document.getElementById('googleBtn'), googleLbl = document.getElementById('googleLbl');
- const fillDemo = document.getElementById('fillDemo'), loginLbl = loginBtn.querySelector('.nav-login-txt');
+ const loginLbl = loginBtn.querySelector('.nav-login-txt');
  let authOpener = null, googleTimer = null;
 
  const isAuthed = () => !!getAuth();
@@ -566,15 +559,22 @@ if (loginBtn && authModal) {
   authError(''); googleBtn.disabled = false; googleLbl.textContent = 'Continue with Google';
  };
  const closeMenu = () => { links.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); menuBtn.setAttribute('aria-label', 'Open menu'); };
- const openAuth = () => {
-  if (!authModal.hidden) return;
+ const authStateIsOpen = () => { try { return !!(history.state && history.state.kp === 'auth'); } catch (e) { return false; } };
+ const cleanLoginUrl = () => {
+  try {
+   const u = new URL(location.href);
+   u.searchParams.delete('login');
+   if (u.hash === '#login') u.hash = '';
+   history.replaceState(null, '', u.pathname + u.search + u.hash);
+  } catch (e) {}
+ };
+ const showAuth = () => {
   clearTimeout(googleTimer);
   resetAuthForm();
-  authOpener = document.activeElement && document.activeElement.focus ? document.activeElement : loginBtn;
   authModal.hidden = false; document.body.classList.add('modal-open'); closeMenu();
   try { authUser.focus({ preventScroll: true }); } catch (e) {}
  };
- const closeAuth = () => {
+ const hideAuth = () => {
   if (authModal.hidden) return;
   clearTimeout(googleTimer);
   googleBtn.disabled = false; googleLbl.textContent = 'Continue with Google';
@@ -583,9 +583,28 @@ if (loginBtn && authModal) {
   const op = authOpener; authOpener = null;
   if (op && document.contains(op) && op.focus) { try { op.focus({ preventScroll: true }); } catch (e) { op.focus(); } }
  };
+ const openAuth = () => {
+  if (!authModal.hidden) return;
+  authOpener = document.activeElement && document.activeElement.focus && document.activeElement !== document.body ? document.activeElement : loginBtn;
+  showAuth();
+  if (!authStateIsOpen()) { try { history.pushState({ kp: 'auth' }, '', location.href); } catch (e) {} }
+ };
+ const closeAuth = () => {
+  if (authModal.hidden) return;
+  const pushed = authStateIsOpen();
+  hideAuth();
+  if (pushed) { try { history.back(); } catch (e) {} }
+ };
+ const applyAuthHistory = () => {
+  if (authStateIsOpen()) {
+   if (authModal.hidden && !isAuthed()) { authOpener = null; showAuth(); }
+  } else if (!authModal.hidden) hideAuth();
+ };
  const finishSignIn = method => {
   setAuth({ name: 'Kavita Patidar', method: method, ts: Date.now() });
   syncLoginBtn();
+  hideAuth();
+  cleanLoginUrl();
   location.href = 'dashboard.html';
  };
 
@@ -596,7 +615,7 @@ if (loginBtn && authModal) {
   e.preventDefault();
   const u = authUser.value.trim(), p = authPass.value;
   if (!u || !p) { authError(!u ? 'Enter your username and password.' : 'Enter your password.'); (!u ? authUser : authPass).focus(); return; }
-  if (u.toLowerCase() !== DEMO_USER || p !== DEMO_PASS) { authError('Incorrect username or password. Use the demo login shown below.'); authPass.focus(); authPass.select(); return; }
+  if (u.toLowerCase() !== DEMO_USER || p !== DEMO_PASS) { authError('Incorrect username or password.'); authPass.focus(); authPass.select(); return; }
   authError('');
   finishSignIn('password');
  });
@@ -609,10 +628,9 @@ if (loginBtn && authModal) {
   passToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
   try { authPass.focus({ preventScroll: true }); } catch (e) {}
  });
- fillDemo.addEventListener('click', () => { authUser.value = DEMO_USER; authPass.value = DEMO_PASS; authError(''); try { fillDemo.focus(); } catch (e) {} });
  googleBtn.addEventListener('click', () => {
   if (googleBtn.disabled) return;
-  authError(''); googleBtn.disabled = true; googleLbl.textContent = 'Connecting to Google (demo)…';
+  authError(''); googleBtn.disabled = true; googleLbl.textContent = 'Connecting to Google…';
   googleTimer = setTimeout(() => { finishSignIn('google'); }, 750);
  });
  document.addEventListener('keydown', e => {
@@ -629,9 +647,19 @@ if (loginBtn && authModal) {
 
  syncLoginBtn();
  /* Open the modal automatically when the dashboard sends a signed-out visitor here */
+ addEventListener('popstate', applyAuthHistory);
+ addEventListener('hashchange', applyAuthHistory);
+ addEventListener('pageshow', e => {
+  if (!e.persisted) return;
+  if (isAuthed()) { if (!authModal.hidden) hideAuth(); cleanLoginUrl(); }
+  else applyAuthHistory();
+ });
  let wantsLogin = false;
  try { wantsLogin = new URLSearchParams(location.search).get('login') === '1' || location.hash === '#login'; } catch (e) {}
- if (wantsLogin) openAuth();
+ if (wantsLogin) {
+  cleanLoginUrl();
+  if (!isAuthed()) openAuth();
+ }
 }
 
 })();

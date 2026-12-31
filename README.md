@@ -52,17 +52,17 @@ Everything editable lives in the config block at the top of `script.js`:
 - `FEES` — service names, notes and optional prices. An empty price shows "Ask on WhatsApp".
 - `REVIEWS_URL` — optional Google Apps Script endpoint so reviews posted on the page appear automatically. Left empty, the form sends reviews to Kavita on WhatsApp.
 - `TESTIMONIALS` — real client reviews to show as cards, for example:
-  `{name:"Client name", area:"Education", stars:5, text:"Their review"}`.
-- `DEMO_REVIEWS` / `SAMPLE_REVIEWS` — while `DEMO_REVIEWS` is `true`, six placeholder cards marked **Sample** are shown under a "Layout preview" note so the reviews wall can be seen before real reviews exist. Set `DEMO_REVIEWS` to `false` (or replace the samples with real reviews in `TESTIMONIALS`) before going live.
+  `{name:"Client name", area:"Education", stars:5, text:"Their review"}`. These appear next to the review form once added.
+- The reviews section shows **real reviews only**. While `TESTIMONIALS` and the live reviews list are both empty, the review wall stays hidden and the page shows the section heading with the review form on its own — no sample cards, placeholder quotes or preview notes are rendered.
 
 Copy changes (headline, About text, WhatsApp messages in the markup) are in `index.html`. The WhatsApp prefilled messages in `script.js` (`Hello Kavita, ...`, `Review for Kavita`) use the same constant phone number.
 
-## Login (demo) & Vedic Numerology Dashboard
+## Login & Vedic Numerology Dashboard
 
-The **Login** pill in the site header opens a sign-in modal. This is a **browser-local demo**, not real security: there is no server, and everything is stored in the visitor's own browser with `localStorage`.
+The **Login** pill in the site header opens a sign-in modal. The page itself shows only clean, user-facing copy: no demo labels, no credentials panel and no technical notes. Internally, sign-in is still **browser-local**, not real security: there is no server, and everything is stored in the visitor's own browser with `localStorage`.
 
-- **Demo credentials:** username `kavita123`, password `123` (username is case-insensitive). The modal has a "Fill demo login" button.
-- **Continue with Google** is a simulated demo — it waits briefly, then signs in as "Kavita Patidar". The modal says so: "Demo only — Google sign-in is simulated here. No Google account is contacted."
+- **Login credentials:** username `kavita123`, password `123` (username is case-insensitive). They are kept in `script.js` and are not shown on the page. A wrong entry shows "Incorrect username or password."
+- **Continue with Google** is a simulated front-end flow — it waits briefly, then signs in as "Kavita Patidar" without contacting Google. The on-screen demo notes were removed for a clean, final look, so before going live either wire real Google OAuth or remove the button (`#googleBtn` in `index.html`).
 - **Storage keys:** `kp_auth_v1` holds `{name, method, ts}`; `kp_saved_profiles_v1` holds the saved profiles array.
 - **After sign-in** the browser goes to `dashboard.html`; the header button then reads **Dashboard**. **Logout** (in the dashboard header) clears the login and returns to `index.html`, and a `storage` event logs out other open tabs too.
 - **Deep links:** `index.html?login=1` or `index.html#login` opens the modal automatically. Opening `dashboard.html` without a stored login redirects back to `index.html?login=1`.
@@ -107,7 +107,8 @@ Whatever a visitor types is only stored in their own browser. Clear `kp_saved_pr
 ## Notes
 
 - The reference design, fonts, palette, 3D models, copy and old brand marks are not used anywhere on the page.
-- The login, Google sign-in and saved profiles are a front-end demo for showing the dashboard flow; they are not real authentication and must be backed by a real service before storing any private client data.
+- The login, Google sign-in and saved profiles are a front-end demo of the dashboard flow; they are not real authentication and must be backed by a real service before storing any private client data. The site no longer displays demo labels or technical notes about this.
 - Numerology readings are traditional guidance text, not medical, legal or financial advice (the dashboard footer says the same).
 - All names, WhatsApp links, `tel:` links, review messages and footer details point to Kavita Patidar and `+91 98267 73359`.
-- The reviews section does not invent testimonials from named clients: the placeholder cards are clearly labelled "Sample" and carry the banner "Layout preview: sample cards only — replace them with real client reviews before going live."
+- The reviews section does not invent testimonials: no sample or placeholder reviews are shown. It displays only real reviews from `TESTIMONIALS` or the live reviews endpoint; until one exists, the review form is shown by itself.
+- Visible site copy contains no file names, code terms, storage notes or developer wording. `<script>`/`<link>` references in the HTML naturally still load the JS and CSS files.

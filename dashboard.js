@@ -1,6 +1,5 @@
 /* Kavita Patidar — Vedic Numerology Dashboard
-   Sign-in is a browser-local demo (see script.js on the main site). All calculations run
-   client-side through numerology-core.js; every interpretation comes from numerology-data.js. */
+   All calculations run client-side through numerology-core.js; every interpretation comes from numerology-data.js. */
 (function () {
  'use strict';
 
@@ -20,7 +19,7 @@
  userInitial.textContent = (auth.name.trim().charAt(0) || 'K').toUpperCase();
 
  if (!CORE || !DATA) {
-  $('#main').innerHTML = '<div class="dcard" style="margin-top:28px"><h2>Dashboard files are missing</h2><p>Load <code>numerology-data.js</code> and <code>numerology-core.js</code> next to <code>dashboard.js</code>, then reload this page.</p></div>';
+  $('#main').innerHTML = '<div class="dcard" style="margin-top:28px"><h2>Something went wrong</h2><p>Please refresh the page to try again.</p></div>';
   return;
  }
 
@@ -70,6 +69,32 @@
  function writeProfiles() {
   try { localStorage.setItem(SAVED_KEY, JSON.stringify(state.profiles)); return true; } catch (e) { return false; }
  }
+
+ /* ================= Browser history (back / forward) ================= */
+ var histOK = !!(window.history && history.pushState && history.replaceState);
+ var hstate = { tab: 'new', modal: null, years: [] };
+ var historyClosing = false;
+ function cleanTab(tab) { return tab === 'saved' ? 'saved' : 'new'; }
+ function normHist(st) {
+  st = st || {};
+  var years = Array.isArray(st.years) ? st.years.filter(function (y, i, a) { return typeof y === 'number' && a.indexOf(y) === i; }) : [];
+  return { kp: 1, tab: cleanTab(st.tab), modal: typeof st.modal === 'string' ? st.modal : null, years: years };
+ }
+ function currentHist() {
+  var s = histOK ? history.state : null;
+  return s && s.kp ? normHist(s) : null;
+ }
+ function tabUrl(tab) {
+  var base = location.pathname + location.search;
+  return cleanTab(tab) === 'saved' ? base + '#saved' : base;
+ }
+ function writeHistory(method, st) {
+  hstate = normHist(st);
+  if (!histOK) return;
+  try { history[method](normHist(hstate), '', tabUrl(hstate.tab)); } catch (e) {}
+ }
+ function pushHistory(st) { writeHistory('pushState', st); }
+ function replaceHistory(st) { writeHistory('replaceState', st); }
 
  /* ================= Form: live name total and DOB mask ================= */
  function updateNameTotal() {
@@ -152,6 +177,7 @@
   state.result = r;
   ui.mdIndex = null; ui.adIndex = null;
   renderResults();
+  replaceHistory({ tab: hstate.tab, modal: null, years: [] });
   setHint('Reading generated for ' + v.name + '. Tap any grid number for its meaning, explore the Dasha timelines, or save this profile to come back to it later.');
   if (opts.scroll !== false) {
    try { results.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { results.scrollIntoView(); } catch (_) {} }
@@ -174,7 +200,7 @@
   for (var i = 0; i < state.profiles.length; i++) { if (state.profiles[i].id === prof.id) { idx = i; break; } }
   if (idx >= 0) { prof.savedAt = state.profiles[idx].savedAt || prof.savedAt; state.profiles[idx] = prof; }
   else { state.profiles.unshift(prof); }
-  if (!writeProfiles()) { toast('Could not save — browser storage is unavailable or full.'); return; }
+  if (!writeProfiles()) { toast('Could not save your profile. Please try again.'); return; }
   renderSaved();
   setHint(idx >= 0 ? 'Saved profile updated. Open the Saved Profiles tab to reopen or delete it.' : 'Profile saved. Open the Saved Profiles tab any time to reopen or delete it.');
   toast(idx >= 0 ? 'Profile updated in Saved Profiles.' : 'Profile saved to Saved Profiles.');
@@ -188,6 +214,7 @@
   state.result = null; ui.mdIndex = null; ui.adIndex = null;
   results.hidden = true; results.innerHTML = '';
   emptyState.hidden = false;
+  replaceHistory({ tab: hstate.tab, modal: null, years: [] });
   setHint('Form cleared. Enter a name and date of birth, then press Generate.');
   try { fName.focus(); } catch (e) {}
  }
@@ -422,23 +449,61 @@
   box.innerHTML = html; box.dataset.loaded = '1';
  }
 
- function toggleMonths(btn) {
+ function setYearOpen(btn, open) {
   var year = +btn.dataset.year, wrap = document.getElementById('months-' + year); if (!wrap) return;
-  var open = btn.getAttribute('aria-expanded') !== 'true';
   btn.setAttribute('aria-expanded', open ? 'true' : 'false');
   if (open) { renderMonths(year); wrap.hidden = false; } else { wrap.hidden = true; }
  }
+ function toggleMonths(btn) {
+  var year = +btn.dataset.year, open = btn.getAttribute('aria-expanded') !== 'true';
+  setYearOpen(btn, open);
+  var years = hstate.years.slice(), idx = years.indexOf(year);
+  if (open) {
+   if (idx < 0) years.push(year);
+   pushHistory({ tab: hstate.tab, modal: hstate.modal, years: years });
+  } else if (idx >= 0) {
+   years.splice(idx, 1);
+   replaceHistory({ tab: hstate.tab, modal: hstate.modal, years: years });
+  }
+ }
 
  /* ================= Modals ================= */
- function openModal(id, focusSel) {
-  var m = document.getElementById(id); if (!m) return;
-  if (!m.hidden) { if (focusSel) focusIn(m, focusSel); return; }
-  m._opener = document.activeElement && document.activeElement.focus ? document.activeElement : null;
+ function showModal(id, focusSel) {
+  var m = document.getElementById(id); if (!m || !m.hidden) return;
+  var ae = document.activeElement;
+  m._opener = ae && ae.focus && ae !== document.body ? ae : null;
   m.hidden = false;
   document.body.classList.add('modal-open');
   var card = m.querySelector('.dmodal-card') || m;
   try { card.focus({ preventScroll: true }); } catch (e) { try { card.focus(); } catch (_) {} }
   if (focusSel) focusIn(m, focusSel);
+ }
+ function hideModal(id) {
+  var m = document.getElementById(id); if (!m || m.hidden) return;
+  m.hidden = true;
+  if (!document.querySelector('.dmodal:not([hidden])')) document.body.classList.remove('modal-open');
+  var op = m._opener; m._opener = null;
+  if (op && document.contains(op) && op.focus) { try { op.focus({ preventScroll: true }); } catch (e) { try { op.focus(); } catch (_) {} } }
+ }
+ function openModal(id, focusSel) {
+  var m = document.getElementById(id); if (!m) return;
+  if (!m.hidden) { if (focusSel) focusIn(m, focusSel); return; }
+  showModal(id, focusSel);
+  if (hstate.modal !== id) pushHistory({ tab: hstate.tab, modal: id, years: hstate.years });
+ }
+ function closeModal(id) {
+  var m = document.getElementById(id); if (!m || m.hidden) return;
+  if (histOK && !historyClosing && hstate.modal === id) {
+   var cs = currentHist();
+   if (cs && cs.modal === id) {
+    historyClosing = true;
+    hideModal(id);
+    try { history.back(); } catch (e) { historyClosing = false; }
+    setTimeout(function () { historyClosing = false; }, 600);
+    return;
+   }
+  }
+  hideModal(id);
  }
  function focusIn(m, sel) {
   setTimeout(function () {
@@ -446,13 +511,6 @@
    try { el.focus({ preventScroll: true }); } catch (e) { try { el.focus(); } catch (_) {} }
    if (el.select) { try { el.select(); } catch (e2) {} }
   }, 60);
- }
- function closeModal(id) {
-  var m = document.getElementById(id); if (!m || m.hidden) return;
-  m.hidden = true;
-  if (!document.querySelector('.dmodal:not([hidden])')) document.body.classList.remove('modal-open');
-  var op = m._opener; m._opener = null;
-  if (op && document.contains(op) && op.focus) { try { op.focus({ preventScroll: true }); } catch (e) { try { op.focus(); } catch (_) {} } }
  }
 
  /* ================= Grid cell meanings ================= */
@@ -629,10 +687,13 @@
   var n = state.profiles.length;
   savedCount.textContent = String(n);
   savedCount.setAttribute('aria-label', n + (n === 1 ? ' saved profile' : ' saved profiles'));
+  var icoPlus = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+  var icoRead = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.5C10.5 5.2 8.3 4.5 5 4.5v13c3.3 0 5.5.7 7 2 1.5-1.3 3.7-2 7-2v-13c-3.3 0-5.5.7-7 2Z"/><path d="M12 6.5v13"/></svg>';
+  var icoTrash = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M6.5 7l.9 12A1.6 1.6 0 0 0 9 20.5h6a1.6 1.6 0 0 0 1.6-1.5l.9-12"/><path d="M10 11v6M14 11v6"/></svg>';
   if (!n) {
    savedList.innerHTML = '<div class="saved-empty"><div class="dempty-art" aria-hidden="true"><span>4</span><span>9</span><span>2</span><span>3</span><span class="hot">5</span><span>7</span><span>8</span><span>1</span><span>6</span></div>' +
-    '<h3>No saved profiles yet</h3><p>Generate a reading in New User and press Save Profile. It stays in this browser, so you can reopen or delete it whenever you like.</p>' +
-    '<button class="btn" type="button" data-saved-new>Create your first profile</button></div>';
+    '<h3>No saved profiles yet</h3><p>Generate a reading in New User and press Save Profile. You can reopen or delete it whenever you like.</p>' +
+    '<button class="btn" type="button" data-saved-new>' + icoPlus + 'Create your first profile</button></div>';
    return;
   }
   savedList.innerHTML = state.profiles.map(function (p) {
@@ -640,7 +701,7 @@
     '<div class="scard-top"><span class="scard-av" aria-hidden="true">' + esc(p.basic) + '</span><div><h3>' + esc(p.name) + '</h3><p class="scard-meta">Born ' + esc(p.dob) + ' · Years ' + esc(p.from) + '–' + esc(p.to) + '</p></div></div>' +
     '<div class="scard-stats"><div><small>Basic</small><b>' + esc(p.basic) + ' · ' + esc(planet('en', p.basic)) + '</b></div><div><small>Destiny</small><b>' + esc(p.destiny) + ' · ' + esc(planet('en', p.destiny)) + '</b></div><div><small>Name</small><b>' + esc(p.nameTotal) + ' Σ ' + esc(p.nameNumber) + '</b></div></div>' +
     '<p class="scard-when">Saved ' + esc(fmtWhen(p.savedAt)) + '</p>' +
-    '<div class="scard-actions"><button class="btn sm" type="button" data-act="open">Open profile</button><button class="btn ghost sm danger" type="button" data-act="del">Delete</button></div>' +
+    '<div class="scard-actions"><button class="btn sm prof-open" type="button" data-act="open">' + icoRead + 'Open Reading</button><button class="btn ghost sm danger prof-del" type="button" data-act="del">' + icoTrash + '<span class="prof-del-lbl">Delete</span></button></div>' +
    '</article>';
   }).join('');
  }
@@ -723,11 +784,13 @@
    if (act.dataset.act === 'open') { openProfile(id); return; }
    if (act.dataset.act === 'del') {
     if (act.dataset.confirm !== '1') {
-     act.dataset.confirm = '1'; act.classList.add('confirm'); act.textContent = 'Tap again to delete';
+     act.dataset.confirm = '1'; act.classList.add('confirm');
+     var lbl = act.querySelector('.prof-del-lbl'); if (lbl) lbl.textContent = 'Confirm delete'; else act.textContent = 'Confirm delete';
      clearTimeout(act._t);
      act._t = setTimeout(function () {
       if (!act.isConnected) return;
-      delete act.dataset.confirm; act.classList.remove('confirm'); act.textContent = 'Delete';
+      delete act.dataset.confirm; act.classList.remove('confirm');
+      var l2 = act.querySelector('.prof-del-lbl'); if (l2) l2.textContent = 'Delete'; else act.textContent = 'Delete';
      }, 4000);
      return;
     }
@@ -791,7 +854,7 @@
   renderSearch();
   bindForm(); bindResults(); bindTabs(); bindSaved(); bindModals(); bindMisc(); bindSearch();
   setTab('new');
-  if (auth.method === 'google') { setTimeout(function () { toast('Signed in as ' + auth.name + ' with the Google demo.'); }, 500); }
+  if (auth.method === 'google') { setTimeout(function () { toast('Signed in as ' + auth.name + '.'); }, 500); }
  }
 
  init();

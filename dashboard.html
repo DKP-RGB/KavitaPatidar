@@ -86,7 +86,7 @@
    <div class="nugrid">
     <div class="nufield nugrid-name">
      <label for="fName">Full Name</label>
-     <input id="fName" name="name" type="text" autocomplete="name" maxlength="70" placeholder="e.g. Kavita Patidar" aria-describedby="nameTotal nameErr" required>
+     <input id="fName" name="name" type="text" autocomplete="name" maxlength="70" placeholder="Enter your full name" aria-describedby="nameTotal nameErr" required>
      <p class="nametotal" id="nameTotal" aria-live="polite">Name total: <b>0</b> <span class="sig">Σ</span> <b>0</b></p>
      <p class="fielderr" id="nameErr" role="alert"></p>
     </div>
@@ -117,7 +117,7 @@
     <button class="btn" id="nuGenerate" type="submit">Generate</button>
     <button class="btn accent" id="nuSave" type="button">Save Profile</button>
    </div>
-   <p class="nuhint" id="nuHint" aria-live="polite">Enter a name and date of birth, then press Generate. Your readings are calculated in this browser and nothing is uploaded.</p>
+   <p class="nuhint" id="nuHint" aria-live="polite">Enter a name and date of birth, then press Generate.</p>
   </form>
 
   <div class="dempty" id="emptyState">
@@ -141,7 +141,7 @@
    <div>
     <p class="eyebrow">Saved Profiles</p>
     <h2>Your saved readings</h2>
-    <p class="dsub sm">Profiles are stored only in this browser (localStorage). Reopen one to fill the form and generate its reading again, or delete it when you no longer need it.</p>
+    <p class="dsub sm">Reopen a saved profile to fill the form and generate its reading again, or delete it when you no longer need it.</p>
    </div>
    <button class="btn ghost" id="savedNew" type="button">+ New profile</button>
   </div>
@@ -149,7 +149,7 @@
  </section>
 
  <footer class="dfoot">
-  <p>Calculated in your browser with <code>numerology-core.js</code>. Interpretations live in <code>numerology-data.js</code>.</p>
+  <p>Vedic numerology readings are traditional guidance for reflection and self-awareness.</p>
   <p><a href="index.html">Back to kavitapatidar.in</a> · <a href="index.html#fees">Consultation fees</a></p>
  </footer>
 </main>
@@ -219,7 +219,7 @@
   </div>
   <div class="predsugg" id="predSugg" aria-label="Example searches"></div>
   <div id="predOut" class="predout" aria-live="polite"></div>
-  <p class="dfine">Plane and number readings come from <code>numerology-data.js</code>, which is structured so new combinations and translations can be added later.</p>
+  <p class="dfine">Plane and number readings are traditional guidance for reflection, not a guarantee of events.</p>
  </div>
 </div>
 
