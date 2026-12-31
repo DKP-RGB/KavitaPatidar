@@ -2,6 +2,8 @@
 
 A single-page website for Kavita Patidar: numerology consultations, Vedic Vastu, a root & destiny number calculator, fees and booking through WhatsApp. The page was redesigned from scratch with its own look, copy and 3D models.
 
+A **Login** button in the header opens a browser-local demo sign-in that unlocks the **Vedic Numerology Dashboard** (`dashboard.html`): a 3×3 Vedic / Lo Shu grid, Maha–Antar–Pratyantar Dasha timelines, yearly / monthly / daily grids, prediction search and saved profiles.
+
 ## Run it
 
 Open `index.html` directly in a browser, or serve the folder locally:
@@ -12,7 +14,7 @@ python -m http.server 8765
 # then open http://127.0.0.1:8765/
 ```
 
-No build step is needed. The page loads Google Fonts (Fraunces, Manrope) from the web; everything else is local.
+No build step is needed. The page loads Google Fonts (Fraunces, Manrope) from the web; everything else is local. The dashboard is plain HTML, CSS and JavaScript with no ES modules or `fetch`, so the folder can be served as static files from any host.
 
 ## Design
 
@@ -28,12 +30,18 @@ No build step is needed. The page loads Google Fonts (Fraunces, Manrope) from th
 
 | File | Purpose |
 | --- | --- |
-| `index.html` | Page markup (nav, hero with orrery, why, numerology tabs, Vastu wheel, how it works, fees, about, reviews, footer, WhatsApp sheet) |
-| `styles.css` | All styles for the sand/teal/marigold theme |
-| `script.js` | Site content/config at the top, then tabs, fees, reviews, root/destiny calculator, the planet orrery and the Vastu wheel |
+| `index.html` | Page markup (nav with Login button, hero with orrery, why, numerology tabs, Vastu wheel, how it works, fees, about, reviews, footer, login modal `#authModal`, WhatsApp sheet) |
+| `styles.css` | All styles for the sand/teal/marigold theme, including the login modal |
+| `script.js` | Site content/config at the top, then tabs, fees, reviews, root/destiny calculator, the planet orrery, the Vastu wheel and the demo login |
+| `dashboard.html` | Vedic Numerology Dashboard markup (header, tabs, New User form, results, saved profiles, cell / daily / search modals) |
+| `dashboard.css` | Dashboard styles — same sand / teal / marigold tokens as the site, plus light-blue Basic and light-green Destiny highlight colours and mobile bottom-sheet modals |
+| `dashboard.js` | Dashboard logic: form, validation, results rendering, Dasha drill-down, yearly / monthly / daily grids, prediction search, saved profiles, auth guard |
+| `numerology-core.js` | Pure calculation functions (number reduction, Basic / Destiny / Chaldean name total, Lo Shu grid, Vimshottari Dasha, yearly / monthly / daily grids). Exposes `window.KP_CORE`; no DOM |
+| `numerology-data.js` | All editable interpretation text in English and Hindi. Exposes `window.KP_DATA` (see "Expanding the dictionaries" below) |
 | `vendor/three.min.js` | three.js r128 (MIT), used for the two 3D models |
 | `assets/kavita-portrait.jpg` | Portrait shown in the About section |
 | `assets/favicon-32.png`, `favicon-192.png`, `favicon-512.png`, `apple-touch-icon.png` | Browser tab and home-screen icons: a square crop of Kavita's portrait |
+| `favicon.ico` | Classic fallback icon (16/32/48 px) of the same portrait for older browsers and direct `/favicon.ico` requests |
 
 ## What to edit
 
@@ -49,8 +57,57 @@ Everything editable lives in the config block at the top of `script.js`:
 
 Copy changes (headline, About text, WhatsApp messages in the markup) are in `index.html`. The WhatsApp prefilled messages in `script.js` (`Hello Kavita, ...`, `Review for Kavita`) use the same constant phone number.
 
+## Login (demo) & Vedic Numerology Dashboard
+
+The **Login** pill in the site header opens a sign-in modal. This is a **browser-local demo**, not real security: there is no server, and everything is stored in the visitor's own browser with `localStorage`.
+
+- **Demo credentials:** username `kavita123`, password `123` (username is case-insensitive). The modal has a "Fill demo login" button.
+- **Continue with Google** is a simulated demo — it waits briefly, then signs in as "Kavita Patidar". The modal says so: "Demo only — Google sign-in is simulated here. No Google account is contacted."
+- **Storage keys:** `kp_auth_v1` holds `{name, method, ts}`; `kp_saved_profiles_v1` holds the saved profiles array.
+- **After sign-in** the browser goes to `dashboard.html`; the header button then reads **Dashboard**. **Logout** (in the dashboard header) clears the login and returns to `index.html`, and a `storage` event logs out other open tabs too.
+- **Deep links:** `index.html?login=1` or `index.html#login` opens the modal automatically. Opening `dashboard.html` without a stored login redirects back to `index.html?login=1`.
+- The modal closes with Escape, the × button or a backdrop click; keyboard focus is kept inside it and returned to the Login button on close.
+
+### What the dashboard does
+
+- **Tabs:** **New User**, **Saved Profiles** (with a count badge) and a **Prediction Search** button on the right.
+- **New User form ("Vedic Numerology Grid"):** Full Name with a live `Name total: X Σ Y` readout, Date of Birth (DD-MM-YYYY, the picker fills the field for you), From Year / To Year side by side (defaults 2018 and 2030), Clear, Generate and Save Profile.
+- **Results:**
+  - 3×3 Vedic / Lo Shu grid (rows 4-9-2 / 3-5-7 / 8-1-6). The **Basic (Driver)** number tile is highlighted light blue, the **Destiny (Conductor)** number tile light green (a tile that is both gets both highlights); repeated digits show as 11, 555, 99…, absent positions appear as dashed muted tiles, and a legend explains Basic / Driver, Destiny / Conductor, Both and Not present. Occupied tiles that are Basic or Destiny carry a small "Basic", "Destiny" or "Both" tag.
+  - Summary cards: **Basic Number**, **Destiny Number**, **Current MD** (Maha Dasha) and **Current AD** (Antar Dasha), each with its planet and date range.
+  - **Maha Dasha** list of 18 periods, **Antar Dasha** list for the selected Maha Dasha, and a **Pratyantar Dasha** list for the selected Antar Dasha (9 sub-periods each). Selecting a row drills down.
+  - Predictive insight cards: missing numbers, repeated numbers (double / triple) and quick facts (name total, personal year, how many of the 9 numbers are present).
+  - **Yearly Vedic Grid** for every year from From to To, each with a "Monthly Grids for [Year]" expander. Opening a month shows its grid; tapping a month opens a **Daily Details** modal table (`Date | Day | Total`).
+- **Every grid number tile is clickable** (main grid, yearly and monthly grids). It opens an interpretation modal with bullet points — e.g. "Single 8", "Double 8 (88)", "Triple 8 (888…)" — with an **EN / हिंदी** toggle. Tiles showing 11, 55 or 99 open the double-number interpretation.
+- **Prediction Search:** type digits, e.g. `6 7`, `6 7 5`, `4 9 2` or `8`. Complete planes show as "6 7 5 Emotional Plane", partial matches say which numbers are still needed, and when no plane matches you get the individual digit meanings. Includes EN / हिंदी toggle and example chips.
+- **Saved Profiles:** Save Profile stores the name, DOB and year range (it generates the result first if needed). Saved cards show Basic / Destiny / Name total and can be reopened into the form or deleted (two-step: the first tap asks "Tap again to delete"). Duplicate name + DOB + range updates the existing entry.
+
+### Calculation rules (`numerology-core.js`)
+
+- **Basic (Driver) number** = day of birth reduced to one digit (15 → 1+5 = 6).
+- **Destiny (Conductor) number** = all digits of DDMMYYYY summed and reduced (15-05-1990 → 3).
+- **Name total** = Chaldean letter values summed (`A I J Q Y`=1 …), raw total and reduced number. Spaces and punctuation are ignored.
+- **Grid** = counts of the non-zero digits of DDMMYYYY, plus one for the Driver number and one for the Destiny number, placed in the Lo Shu square.
+- **Vimshottari Dasha** order and lengths: Ketu 7, Venus 20, Sun 6, Moon 10, Mars 7, Rahu 18, Jupiter 16, Saturn 19, Mercury 17 years. 18 Maha Dashas (240 years) start from the planet of the Driver number at birth; Antar and Pratyantar periods are proportional 9-way splits, and "current" uses today's date.
+- **Yearly grid** = grid for the same day/month in each year (day clamped for shorter months, e.g. 31 Feb → 28/29). **Monthly grid** = same for each month of a year. **Daily Total** = the day number reduced to one digit (14 → 5, 28 → 1), and rows are shaded green when that total equals the month's Destiny number.
+- Validation: real dates only (1900–2100, not in the future); years 1900–2100, From ≤ To, range at most 30 years (`To Year − From Year ≤ 30`).
+
+### Expanding the dictionaries (`numerology-data.js`)
+
+All text lives in `numerology-data.js`, separate from the logic, so new languages or wordings can be added without touching `dashboard.js`:
+
+- `chaldean` — letter → number map.
+- `planets[1..9]` — `{en, hi}` planet names.
+- `digits[1..9].en` / `.hi` — `{keywords, base[], double[], triple[]}`: the bullet lists shown for Single / Double / Triple occurrences. Add another language by adding e.g. `digits[8].mr = {keywords, base, double, triple}` and adding a matching button in the modal's language toggle.
+- `predictions[]` — each plane: `{digits: "6 7 5", en: {title, bullets[]}, hi: {title, bullets[]}}`. Add a new plane by appending `{digits, en, hi}`; the search matches any subset of its digits.
+- `insights` — `missing[1..9]`, `repeated[1..9]`, `many[1..9]`, each `{title, text}` (English only at present; add `hi` and switch on it in `dashboard.js` if needed).
+
+Whatever a visitor types is only stored in their own browser. Clear `kp_saved_profiles_v1` and `kp_auth_v1` from the browser's site data to reset.
+
 ## Notes
 
 - The reference design, fonts, palette, 3D models, copy and old brand marks are not used anywhere on the page.
+- The login, Google sign-in and saved profiles are a front-end demo for showing the dashboard flow; they are not real authentication and must be backed by a real service before storing any private client data.
+- Numerology readings are traditional guidance text, not medical, legal or financial advice (the dashboard footer says the same).
 - All names, WhatsApp links, `tel:` links, review messages and footer details point to Kavita Patidar and `+91 98267 73359`.
 - The reviews section does not invent testimonials from named clients: the placeholder cards are clearly labelled "Sample" and carry the banner "Layout preview: sample cards only — replace them with real client reviews before going live."

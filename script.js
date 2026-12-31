@@ -535,4 +535,103 @@ const whenLoaded = () => { (document.fonts ? Promise.race([document.fonts.ready,
 if (document.readyState === 'complete') whenLoaded(); else addEventListener('load', whenLoaded);
 setTimeout(start, 3500);
 
+/* ===== Vedic Numerology Dashboard sign-in (browser-local demo) ===== */
+const AUTH_KEY = 'kp_auth_v1', DEMO_USER = 'kavita123', DEMO_PASS = '123';
+const getAuth = () => { try { const a = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null'); return a && a.name ? a : null; } catch (e) { return null; } };
+const setAuth = a => { try { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); } catch (e) {} };
+const loginBtn = document.getElementById('loginBtn'), authModal = document.getElementById('authModal');
+if (loginBtn && authModal) {
+ const authCard = authModal.querySelector('.auth-card'), authClose = document.getElementById('authClose'), authForm = document.getElementById('authForm');
+ const authUser = document.getElementById('authUser'), authPass = document.getElementById('authPass'), authErr = document.getElementById('authErr');
+ const passToggle = document.getElementById('passToggle'), googleBtn = document.getElementById('googleBtn'), googleLbl = document.getElementById('googleLbl');
+ const fillDemo = document.getElementById('fillDemo'), loginLbl = loginBtn.querySelector('.nav-login-txt');
+ let authOpener = null, googleTimer = null;
+
+ const isAuthed = () => !!getAuth();
+ const syncLoginBtn = () => {
+  const a = isAuthed();
+  loginLbl.textContent = a ? 'Dashboard' : 'Login';
+  loginBtn.classList.toggle('is-in', a);
+  loginBtn.setAttribute('aria-label', a ? 'Open your Vedic Numerology Dashboard' : 'Login to the Vedic Numerology Dashboard');
+ };
+ const authError = msg => {
+  authErr.textContent = msg;
+  authUser.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  authPass.setAttribute('aria-invalid', msg ? 'true' : 'false');
+ };
+ const resetAuthForm = () => {
+  authForm.reset();
+  authPass.type = 'password'; passToggle.classList.remove('on');
+  passToggle.setAttribute('aria-pressed', 'false'); passToggle.setAttribute('aria-label', 'Show password');
+  authError(''); googleBtn.disabled = false; googleLbl.textContent = 'Continue with Google';
+ };
+ const closeMenu = () => { links.classList.remove('open'); menuBtn.setAttribute('aria-expanded', 'false'); menuBtn.setAttribute('aria-label', 'Open menu'); };
+ const openAuth = () => {
+  if (!authModal.hidden) return;
+  clearTimeout(googleTimer);
+  resetAuthForm();
+  authOpener = document.activeElement && document.activeElement.focus ? document.activeElement : loginBtn;
+  authModal.hidden = false; document.body.classList.add('modal-open'); closeMenu();
+  try { authUser.focus({ preventScroll: true }); } catch (e) {}
+ };
+ const closeAuth = () => {
+  if (authModal.hidden) return;
+  clearTimeout(googleTimer);
+  googleBtn.disabled = false; googleLbl.textContent = 'Continue with Google';
+  authModal.hidden = true;
+  if (!document.querySelector('.dmodal:not([hidden])')) document.body.classList.remove('modal-open');
+  const op = authOpener; authOpener = null;
+  if (op && document.contains(op) && op.focus) { try { op.focus({ preventScroll: true }); } catch (e) { op.focus(); } }
+ };
+ const finishSignIn = method => {
+  setAuth({ name: 'Kavita Patidar', method: method, ts: Date.now() });
+  syncLoginBtn();
+  location.href = 'dashboard.html';
+ };
+
+ loginBtn.addEventListener('click', () => { if (isAuthed()) location.href = 'dashboard.html'; else openAuth(); });
+ authClose.addEventListener('click', closeAuth);
+ authModal.addEventListener('mousedown', e => { if (e.target === authModal) closeAuth(); });
+ authForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const u = authUser.value.trim(), p = authPass.value;
+  if (!u || !p) { authError(!u ? 'Enter your username and password.' : 'Enter your password.'); (!u ? authUser : authPass).focus(); return; }
+  if (u.toLowerCase() !== DEMO_USER || p !== DEMO_PASS) { authError('Incorrect username or password. Use the demo login shown below.'); authPass.focus(); authPass.select(); return; }
+  authError('');
+  finishSignIn('password');
+ });
+ [authUser, authPass].forEach(el => el.addEventListener('input', () => { if (authErr.textContent) authError(''); }));
+ passToggle.addEventListener('click', () => {
+  const show = authPass.type === 'password';
+  authPass.type = show ? 'text' : 'password';
+  passToggle.classList.toggle('on', show);
+  passToggle.setAttribute('aria-pressed', show ? 'true' : 'false');
+  passToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+  try { authPass.focus({ preventScroll: true }); } catch (e) {}
+ });
+ fillDemo.addEventListener('click', () => { authUser.value = DEMO_USER; authPass.value = DEMO_PASS; authError(''); try { fillDemo.focus(); } catch (e) {} });
+ googleBtn.addEventListener('click', () => {
+  if (googleBtn.disabled) return;
+  authError(''); googleBtn.disabled = true; googleLbl.textContent = 'Connecting to Google (demo)…';
+  googleTimer = setTimeout(() => { finishSignIn('google'); }, 750);
+ });
+ document.addEventListener('keydown', e => {
+  if (authModal.hidden) return;
+  if (e.key === 'Escape') { e.preventDefault(); closeAuth(); return; }
+  if (e.key === 'Tab') {
+   const f = Array.from(authModal.querySelectorAll('button:not([disabled]), input:not([disabled]), [href]')).filter(el => el.offsetParent !== null);
+   if (!f.length) { e.preventDefault(); return; }
+   const first = f[0], last = f[f.length - 1], ae = document.activeElement;
+   if (e.shiftKey) { if (ae === first || ae === authCard || !authModal.contains(ae)) { e.preventDefault(); last.focus(); } }
+   else if (ae === last || !authModal.contains(ae)) { e.preventDefault(); first.focus(); }
+  }
+ });
+
+ syncLoginBtn();
+ /* Open the modal automatically when the dashboard sends a signed-out visitor here */
+ let wantsLogin = false;
+ try { wantsLogin = new URLSearchParams(location.search).get('login') === '1' || location.hash === '#login'; } catch (e) {}
+ if (wantsLogin) openAuth();
+}
+
 })();
