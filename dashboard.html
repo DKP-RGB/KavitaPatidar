@@ -95,8 +95,8 @@
      <label for="fDob">Date of Birth <span class="hint">DD-MM-YYYY</span></label>
      <div class="dobrow">
       <input id="fDob" name="dob" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="DD-MM-YYYY" aria-describedby="dobErr" required>
-      <span class="dobb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.2h.01M12 17.2h.01"/></svg></span>
-      <input id="fDobPicker" class="dobpick" type="date" min="1900-01-01" max="2100-12-31" tabindex="-1" aria-label="Pick date of birth from a calendar">
+      <button class="dobb" id="dobPickBtn" type="button" aria-label="Choose date of birth from calendar" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.2h.01M12 17.2h.01"/></svg></button>
+      <input id="fDobPicker" class="dobpick" type="date" min="1900-01-01" max="2100-12-31" tabindex="-1" aria-hidden="true">
      </div>
      <p class="fielderr" id="dobErr" role="alert"></p>
     </div>
@@ -143,7 +143,7 @@
     <h2>Your saved readings</h2>
     <p class="dsub sm">Reopen a saved profile to fill the form and generate its reading again, or delete it when you no longer need it.</p>
    </div>
-   <button class="btn ghost" id="savedNew" type="button">+ New profile</button>
+   <button class="btn ghost" id="savedNew" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New profile</button>
   </div>
   <div class="saved-list" id="savedList"></div>
  </section>
@@ -155,7 +155,7 @@
 </main>
 
 <!-- ===== Grid cell meaning modal ===== -->
-<div class="dmodal" id="cellModal" role="dialog" aria-modal="true" aria-labelledby="cellTitle" aria-describedby="cellNote" hidden>
+<div class="dmodal" id="cellModal" role="dialog" aria-modal="true" aria-labelledby="cellTitle" aria-describedby="cellNote" data-lenis-prevent hidden>
  <div class="dmodal-card" tabindex="-1">
   <button class="dmodal-x" type="button" data-close="cellModal" aria-label="Close number meaning">×</button>
   <div class="cellhead">
@@ -177,13 +177,13 @@
 </div>
 
 <!-- ===== Daily details modal ===== -->
-<div class="dmodal" id="dailyModal" role="dialog" aria-modal="true" aria-labelledby="dailyTitle" hidden>
+<div class="dmodal" id="dailyModal" role="dialog" aria-modal="true" aria-labelledby="dailyTitle" data-lenis-prevent hidden>
  <div class="dmodal-card wide" tabindex="-1">
   <button class="dmodal-x" type="button" data-close="dailyModal" aria-label="Close daily details">×</button>
   <p class="eyebrow">Daily Details</p>
   <h2 id="dailyTitle">Daily Details</h2>
   <p class="dmodal-sub" id="dailySub"></p>
-  <div class="tablewrap">
+  <div class="tablewrap" data-lenis-prevent>
    <table class="daily-table">
     <thead><tr><th scope="col">Date</th><th scope="col">Day</th><th scope="col">Total</th></tr></thead>
     <tbody id="dailyBody"></tbody>
@@ -194,18 +194,18 @@
 </div>
 
 <!-- ===== Prediction search modal ===== -->
-<div class="dmodal" id="searchModal" role="dialog" aria-modal="true" aria-labelledby="searchTitle" hidden>
+<div class="dmodal" id="searchModal" role="dialog" aria-modal="true" aria-labelledby="searchTitle" data-lenis-prevent hidden>
  <div class="dmodal-card wide" tabindex="-1">
   <button class="dmodal-x" type="button" data-close="searchModal" aria-label="Close prediction search">×</button>
   <p class="eyebrow">Prediction Search</p>
   <h2 id="searchTitle">Search a number combination</h2>
-  <p class="dmodal-sub">Type digits you see in a grid, in any order. For example <b>6 7</b> finds the <b>6 7 5 Emotional Plane</b>, and <b>6 7 5</b> opens it as a complete plane.</p>
+  <p class="dmodal-sub">Type any combination of digits 1–9, in any order — a single number, a pair, a triple, repeated digits or a longer set. For example <b>6 7</b> finds the <b>6 7 5 Emotional Plane</b> it belongs to, <b>6 7 5</b> opens that plane, and <b>1 2 3</b> gives its own combination reading.</p>
   <form class="predform" id="predForm" role="search" novalidate>
    <div class="predbar">
     <div class="predfield">
      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
      <label class="sr" for="predInput">Numbers or plane</label>
-     <input id="predInput" type="text" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="e.g. 6 7 or 6 7 5" aria-describedby="predHint">
+     <input id="predInput" type="text" inputmode="numeric" autocomplete="off" maxlength="36" placeholder="e.g. 6 7, 675 or 8 8 3" aria-describedby="predHint">
     </div>
     <button class="btn" type="submit">Search</button>
    </div>
@@ -215,9 +215,10 @@
     <button type="button" data-lang="en" aria-pressed="true"><b>EN</b> English</button>
     <button type="button" data-lang="hi" aria-pressed="false" lang="hi"><b>HI</b> हिंदी</button>
    </div>
-   <span id="predHint">Digits 1–9, spaces optional</span>
+   <span id="predHint">Digits 1–9 · any length, repeats welcome</span>
   </div>
   <div class="predsugg" id="predSugg" aria-label="Example searches"></div>
+   <div class="predbrowse" id="predBrowse"></div>
   <div id="predOut" class="predout" aria-live="polite"></div>
   <p class="dfine">Plane and number readings are traditional guidance for reflection, not a guarantee of events.</p>
  </div>
@@ -227,6 +228,7 @@
 
 <script src="numerology-data.js" defer></script>
 <script src="numerology-core.js" defer></script>
+<script src="vendor/lenis.min.js" defer></script>
 <script src="dashboard.js" defer></script>
 </body>
 </html>

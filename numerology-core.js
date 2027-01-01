@@ -62,14 +62,16 @@
     return { total: total, number: reduce(total), letters: clean.length };
   }
 
-  /* Counts of each digit 1-9 in DDMMYYYY, plus the Basic and Destiny numbers. */
+  /* Counts of each digit 1-9 in DDMMYYYY, plus the Basic and Destiny numbers.
+     The grid contains only the digits actually present in the date (zeroes ignored).
+     Basic and Destiny are derived from the date and highlighted in the grid when that
+     digit is present; they are not added into the counts. */
   function countsForDate(d, m, y) {
-    var str = pad(d, 2) + pad(m, 2) + pad(y, 4), counts = {};
-    function add(n) { if (n >= 1 && n <= 9) counts[n] = (counts[n] || 0) + 1; }
+    var str = pad(d, 2) + pad(m, 2) + pad(y, 4), counts = {}, dateDigits = [];
+    function add(n) { if (n >= 1 && n <= 9) { counts[n] = (counts[n] || 0) + 1; dateDigits.push(n); } }
     for (var i = 0; i < str.length; i++) add(+str[i]);
     var driver = basicNumber(d), destiny = destinyNumber(d, m, y);
-    add(driver); add(destiny);
-    return { driver: driver, destiny: destiny, counts: counts };
+    return { driver: driver, destiny: destiny, counts: counts, dateDigits: dateDigits };
   }
 
   /* 3x3 Lo Shu grid for a date. Empty cells have count 0; repeats show as "22", "888" and so on. */
@@ -81,7 +83,7 @@
         return { n: n, count: c, text: c ? String(n).repeat(c) : "", basic: n === info.driver, destiny: n === info.destiny };
       });
     });
-    return { driver: info.driver, destiny: info.destiny, counts: info.counts, cells: cells };
+    return { driver: info.driver, destiny: info.destiny, counts: info.counts, dateDigits: info.dateDigits, cells: cells };
   }
 
   /* ---------- Dasha timelines ----------

@@ -30,12 +30,12 @@
  var toastTimer = null;
 
  var results = $('#results'), emptyState = $('#emptyState'), nuForm = $('#nuForm'), nuHint = $('#nuHint');
- var fName = $('#fName'), fDob = $('#fDob'), fDobPicker = $('#fDobPicker'), fFrom = $('#fFrom'), fTo = $('#fTo');
+ var fName = $('#fName'), fDob = $('#fDob'), fDobPicker = $('#fDobPicker'), dobPickBtn = $('#dobPickBtn'), fFrom = $('#fFrom'), fTo = $('#fTo');
  var nameTotal = $('#nameTotal'), nameErr = $('#nameErr'), dobErr = $('#dobErr'), yearsErr = $('#yearsErr');
  var nuClear = $('#nuClear'), nuSave = $('#nuSave');
  var tabNew = $('#tabNew'), tabSaved = $('#tabSaved'), tabSearch = $('#tabSearch');
  var panelNew = $('#panelNew'), panelSaved = $('#panelSaved'), savedList = $('#savedList'), savedCount = $('#savedCount'), savedNew = $('#savedNew');
- var predInput = $('#predInput'), predForm = $('#predForm'), predOut = $('#predOut'), predSugg = $('#predSugg');
+ var predInput = $('#predInput'), predForm = $('#predForm'), predOut = $('#predOut'), predSugg = $('#predSugg'), predBrowse = $('#predBrowse');
  var toastEl = $('#toast');
 
  /* ================= Small helpers ================= */
@@ -96,6 +96,37 @@
  function pushHistory(st) { writeHistory('pushState', st); }
  function replaceHistory(st) { writeHistory('replaceState', st); }
 
+ /* ================= Lenis smooth scroll (page only) ================= */
+ var lenis = null, lenisRaf = null;
+ function prefersReducedMotion() {
+  try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { return false; }
+ }
+ function initLenis() {
+  if (lenis || !window.Lenis || prefersReducedMotion()) return;
+  try {
+   lenis = new window.Lenis({ duration: 1.15, smoothWheel: true, wheelMultiplier: 1, touchMultiplier: 1.2, anchors: false });
+  } catch (e) { lenis = null; return; }
+  var raf = function (time) { lenis.raf(time); lenisRaf = requestAnimationFrame(raf); };
+  lenisRaf = requestAnimationFrame(raf);
+ }
+ function destroyLenis() {
+  if (lenisRaf != null) cancelAnimationFrame(lenisRaf);
+  lenisRaf = null;
+  if (lenis && lenis.destroy) { try { lenis.destroy(); } catch (e) {} }
+  lenis = null;
+ }
+ function lenisStop() { if (lenis && lenis.stop) { try { lenis.stop(); } catch (e) {} } }
+ function lenisStart() { if (lenis && lenis.start) { try { lenis.start(); } catch (e) {} } }
+ function scrollToTarget(el, offset) {
+  if (!el) return;
+  var off = typeof offset === 'number' ? offset : -84;
+  if (lenis && lenis.scrollTo) {
+   try { lenis.scrollTo(el, { offset: off, duration: 1.15 }); return; } catch (e) {}
+  }
+  try { el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'start' }); }
+  catch (e) { try { el.scrollIntoView(); } catch (_) {} }
+ }
+
  /* ================= Form: live name total and DOB mask ================= */
  function updateNameTotal() {
   var nt = CORE.nameTotal(fName.value, DATA.chaldean);
@@ -111,6 +142,30 @@
  function syncPickerFromText() {
   var p = CORE.parseDMY(fDob.value);
   fDobPicker.value = p ? p.y + '-' + CORE.pad(p.m, 2) + '-' + CORE.pad(p.d, 2) : '';
+ }
+ function openDobPicker() {
+  syncPickerFromText();
+  if (fDobPicker.showPicker) {
+   try { fDobPicker.showPicker(); return; } catch (e) {}
+  }
+  try { fDobPicker.focus(); fDobPicker.click(); } catch (e) {}
+ }
+ function applyTypedDob() {
+  var raw = fDob.value, pos = null;
+  try { pos = fDob.selectionStart; } catch (e) {}
+  var digitsBefore = pos == null ? null : raw.slice(0, pos).replace(/\D/g, '').length;
+  var v = maskDob(raw);
+  if (v !== raw) {
+   fDob.value = v;
+   if (digitsBefore != null) {
+    var idx = v.length, seen = 0;
+    for (var i = 0; i < v.length; i++) {
+     if (/\d/.test(v[i])) { seen++; if (seen >= digitsBefore) { idx = i + 1; break; } }
+    }
+    if (digitsBefore === 0) idx = 0;
+    try { fDob.setSelectionRange(idx, idx); } catch (e) {}
+   }
+  }
  }
 
  /* ================= Validation ================= */
@@ -180,7 +235,7 @@
   replaceHistory({ tab: hstate.tab, modal: null, years: [] });
   setHint('Reading generated for ' + v.name + '. Tap any grid number for its meaning, explore the Dasha timelines, or save this profile to come back to it later.');
   if (opts.scroll !== false) {
-   try { results.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { results.scrollIntoView(); } catch (_) {} }
+   scrollToTarget(results);
   }
   return true;
  }
@@ -230,7 +285,7 @@
   setTab('new');
   if (doGenerate({ scroll: false })) {
    setHint('Loaded the saved profile for ' + p.name + '. Change any detail and press Generate to refresh the reading.');
-   try { results.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { try { results.scrollIntoView(); } catch (_) {} }
+   scrollToTarget(results);
    toast('Profile opened — reading generated again.');
   }
  }
@@ -268,7 +323,7 @@
    '<div class="grid-card-head"><h3>Vedic Numerology Grid</h3>' +
    '<div class="legend" aria-label="Grid legend"><span><i class="lg-basic"></i>Basic / Driver</span><span><i class="lg-destiny"></i>Destiny / Conductor</span><span><i class="lg-both"></i>Both</span><span><i class="lg-off"></i>Not present</span></div></div>' +
    '<div class="grid9" role="group" aria-label="' + esc(gridSummary(r.grid, 'Birth grid for ' + r.dobStr)) + '">' + gridTilesHTML(r.grid, 'Birth grid (' + r.dobStr + ')') + '</div>' +
-   '<p class="grid-hint">Tap any number tile to read its meaning in English or Hindi. Dashed tiles show Lo Shu positions that are not present in this date.</p>' +
+   '<p class="grid-hint">Tap any number tile to read its meaning in English or Hindi. Tiles contain only digits from the date itself (zeroes ignored); blue and green highlight your Basic and Destiny numbers when that digit appears in the date. Dashed tiles are positions not present in this date.</p>' +
   '</div>';
  }
 
@@ -409,9 +464,9 @@
   }).join('');
 
   box.innerHTML = '<div class="dasha-grid">' +
-   '<div class="dasha-col"><div class="dcol-head"><h4>Maha Dasha</h4><span>18 periods · 240 yrs</span></div><div class="dlist" role="group" aria-label="Maha Dasha periods">' + mdRows + '</div></div>' +
-   '<div class="dasha-col"><div class="dcol-head"><h4>Antar Dasha</h4><span>9 sub-periods</span><p class="dcol-meta">Within Maha ' + esc(md.lord) + ' (' + md.num + ') · ' + CORE.formatDate(md.start) + ' → ' + CORE.formatDate(md.end) + '</p></div><div class="dlist" role="group" aria-label="Antar Dasha periods for Maha ' + esc(md.lord) + '">' + adRows + '</div></div>' +
-   '<div class="dasha-col"><div class="dcol-head"><h4>Pratyantar Dasha</h4><span>9 sub-periods</span><p class="dcol-meta">Within Antar ' + esc(ad.lord) + ' (' + ad.num + ') · ' + CORE.formatDate(ad.start) + ' → ' + CORE.formatDate(ad.end) + '</p></div><div class="dlist" role="group" aria-label="Pratyantar Dasha periods for Antar ' + esc(ad.lord) + '">' + pdRows + '</div></div>' +
+   '<div class="dasha-col"><div class="dcol-head"><h4>Maha Dasha</h4><span>18 periods · 240 yrs</span></div><div class="dlist" role="group" data-lenis-prevent aria-label="Maha Dasha periods">' + mdRows + '</div></div>' +
+   '<div class="dasha-col"><div class="dcol-head"><h4>Antar Dasha</h4><span>9 sub-periods</span><p class="dcol-meta">Within Maha ' + esc(md.lord) + ' (' + md.num + ') · ' + CORE.formatDate(md.start) + ' → ' + CORE.formatDate(md.end) + '</p></div><div class="dlist" role="group" data-lenis-prevent aria-label="Antar Dasha periods for Maha ' + esc(md.lord) + '">' + adRows + '</div></div>' +
+   '<div class="dasha-col"><div class="dcol-head"><h4>Pratyantar Dasha</h4><span>9 sub-periods</span><p class="dcol-meta">Within Antar ' + esc(ad.lord) + ' (' + ad.num + ') · ' + CORE.formatDate(ad.start) + ' → ' + CORE.formatDate(ad.end) + '</p></div><div class="dlist" role="group" data-lenis-prevent aria-label="Pratyantar Dasha periods for Antar ' + esc(ad.lord) + '">' + pdRows + '</div></div>' +
   '</div>';
  }
 
@@ -428,7 +483,7 @@
   if (again && document.activeElement === document.body) { try { again.focus({ preventScroll: true }); } catch (e) { try { again.focus(); } catch (_) {} } }
   if (kind === 'md' && window.matchMedia && window.matchMedia('(max-width: 1000px)').matches) {
    var col = $('#dashaBox .dasha-col:nth-child(2)');
-   if (col && col.scrollIntoView) { try { col.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} }
+   if (col && col.scrollIntoView) { scrollToTarget(col); }
   }
  }
 
@@ -474,6 +529,7 @@
   m._opener = ae && ae.focus && ae !== document.body ? ae : null;
   m.hidden = false;
   document.body.classList.add('modal-open');
+  lenisStop();
   var card = m.querySelector('.dmodal-card') || m;
   try { card.focus({ preventScroll: true }); } catch (e) { try { card.focus(); } catch (_) {} }
   if (focusSel) focusIn(m, focusSel);
@@ -481,7 +537,7 @@
  function hideModal(id) {
   var m = document.getElementById(id); if (!m || m.hidden) return;
   m.hidden = true;
-  if (!document.querySelector('.dmodal:not([hidden])')) document.body.classList.remove('modal-open');
+  if (!document.querySelector('.dmodal:not([hidden])')) { document.body.classList.remove('modal-open'); lenisStart(); }
   var op = m._opener; m._opener = null;
   if (op && document.contains(op) && op.focus) { try { op.focus({ preventScroll: true }); } catch (e) { try { op.focus(); } catch (_) {} } }
  }
@@ -566,7 +622,7 @@
  }
 
  /* ================= Prediction Search ================= */
- var SUGGEST = ['6 7', '4 9 2', '3 5 7', '8 1 6', '2 5 8', '8'];
+ var SUGGEST = ['6 7', '6 7 5', '4 9 2', '1 2 3', '8 8', '2 5 8 1'];
  function digitArr(str) { return String(str || '').replace(/[^1-9]/g, '').split('').map(Number); }
  function sortedKey(arr) { return arr.slice().sort().join(''); }
  function multiset(arr) { var m = {}; arr.forEach(function (d) { m[d] = (m[d] || 0) + 1; }); return m; }
@@ -576,9 +632,119 @@
   predSugg.innerHTML = '<span class="predsugg-lbl">Try</span>' + SUGGEST.map(function (q) {
    var arr = q.split(' ').map(Number), key = sortedKey(arr), hint = '';
    DATA.predictions.forEach(function (p) { if (sortedKey(p.digits.split(' ').map(Number)) === key) hint = p.en.title; });
-   if (!hint) hint = cellTitleFor(arr[0], arr.length, 'en');
+   if (!hint) hint = arr.slice().sort(function (a, b) { return a - b; }).join(' ') + ' combination';
    return '<button type="button" class="pchip" data-q="' + q + '" title="' + esc(hint) + '">' + q + '</button>';
   }).join('');
+ }
+
+ function joinList(arr, lang) {
+  if (!arr.length) return '';
+  if (arr.length === 1) return arr[0];
+  return arr.slice(0, -1).join(', ') + (arr.length > 2 ? ', ' : ' ') + (lang === 'hi' ? 'और ' : 'and ') + arr[arr.length - 1];
+ }
+ function themesFor(n, lang) {
+  var p = planet(lang, n);
+  return DATA.digits[n][lang].keywords.split('·').map(function (s) { return s.trim(); }).filter(function (s) { return s && s.toLowerCase() !== p.toLowerCase(); });
+ }
+ function lowerFirst(s) { return s ? s.charAt(0).toLowerCase() + s.slice(1) : s; }
+ function watchBulletFor(n, lang) {
+  var arr = DATA.digits[n][lang].base, i, re = lang === 'hi' ? /बचें|सावधान/ : /^Watch for/;
+  for (i = 0; i < arr.length; i++) { if (re.test(arr[i])) return arr[i]; }
+  return '';
+ }
+ function comboTitleFor(q) { return q.slice().sort(function (a, b) { return a - b; }).join(' '); }
+
+ /* Generated reading for any combination: every typed multiset of digits 1-9 gets a result. */
+ function comboHTML(query, lang, planes) {
+  var hi = lang === 'hi';
+  var counts = multiset(query), distinct = [], seen = {};
+  query.forEach(function (d) { if (!seen[d]) { seen[d] = 1; distinct.push(d); } });
+  distinct.sort(function (a, b) { return a - b; });
+  var sorted = query.slice().sort(function (a, b) { return a - b; });
+  var planetBits = distinct.map(function (n) { return n + ' (' + planet(lang, n) + ')'; });
+  var themeBits = distinct.map(function (n) {
+   var th = themesFor(n, lang).map(function (s) { return hi ? s : lowerFirst(s); });
+   return planet(lang, n) + ' — ' + joinList(th, lang);
+  });
+  var bullets = [];
+  bullets.push(hi
+   ? joinList(planetBits, lang) + ' मिलकर यह संयोजन बनाते हैं: ' + joinList(themeBits, lang) + '। यह किसी एक अंक का अर्थ नहीं, बल्कि इन ग्रहों का मिला-जुला संतुलन है।'
+   : joinList(planetBits, lang) + ' together form this combination: ' + joinList(themeBits, lang) + '. Read it as a balance of these planets, not as one number on its own.');
+  var repeated = distinct.filter(function (n) { return counts[n] >= 2; });
+  if (repeated.length) {
+   var rBits = repeated.map(function (n) { return n + ' (' + planet(lang, n) + ') ×' + counts[n]; });
+   bullets.push(hi
+    ? joinList(rBits, lang) + ' की पुनरावृत्ति ' + planet(lang, repeated[0]) + ' के प्रभाव को अधिक करती है। ग्रिड में इसे उतनी ही बार गिनें, तभी यह संयोजन पूरा माना जाएगा।'
+    : joinList(rBits, lang) + ' appears more than once, so ' + planet(lang, repeated[0]) + ' carries extra weight. Count it at least that many times in a grid before calling this combination complete.');
+  } else if (planes && planes.length) {
+   var best = null, bestMiss = null;
+   planes.forEach(function (x) {
+    var miss = x.pd.filter(function (d) { return !seen[d]; });
+    if (!best || miss.length < bestMiss.length) { best = x; bestMiss = miss; }
+   });
+   var bt = best.p[lang] || best.p.en;
+   bullets.push(hi
+    ? 'यह ' + bt.title + ' का हिस्सा है; ' + bestMiss.join(' ') + ' जोड़ने पर तल पूरा होता है।'
+    : 'This is part of the ' + bt.title + '; adding ' + bestMiss.join(' ') + ' completes it.');
+  } else if (query.length >= 4) {
+   bullets.push(hi
+    ? 'कुल ' + query.length + ' अंक — यह व्यापक संयोजन है। इसमें दोहराए अंकों को पहले देखें और पूरे संतुलन को भी साथ रखें।'
+    : 'With ' + query.length + ' numbers this is a wide combination — judge it by its strongest repeated digit first, and keep the overall balance in view.');
+  } else {
+   bullets.push(hi
+    ? 'हर अंक एक बार आता है, इसलिए यह एक संतुलित संयोजन है — किसी एक अंक का आधिपत्य नहीं है।'
+    : 'Each number appears once, so treat this as a balanced combination rather than a single dominant theme.');
+  }
+  var lead = repeated.length ? repeated[0] : distinct[0];
+  bullets.push(DATA.digits[lead][lang].base[0]);
+  var wb = watchBulletFor(lead, lang);
+  if (wb) bullets.push(hi ? 'ध्यान दें: ' + wb : wb);
+  var missingAll = [], mn;
+  for (mn = 1; mn <= 9; mn++) { if (!seen[mn]) missingAll.push(mn); }
+  if (missingAll.length && missingAll.length <= 3) {
+   bullets.push(hi
+    ? 'इस खोज में नहीं हैं: ' + missingAll.join(' ') + '। यदि आपका ग्रिड भी इन्हें नहीं रखता, तो इन्हें सचेत रूप से विकसित करें।'
+    : 'Not in this search: ' + missingAll.join(' ') + ' — if your grid is missing them too, build them consciously.');
+  }
+  var chips = '';
+  sorted.forEach(function (d) { chips += '<span class="dchip hit">' + d + '</span>'; });
+  var meta = hi
+   ? distinct.length + ' अलग अंक · कुल ' + query.length + ' प्रविष्टियाँ'
+   : distinct.length + (distinct.length === 1 ? ' different number' : ' different numbers') + ' · ' + query.length + ' entered';
+  return '<article class="presult combo">' +
+   '<div class="presult-top"><h3>' + esc(sorted.join(' ') + (hi ? ' संयोजन' : ' Combination')) + '</h3><span class="pbadge digit">' + (hi ? 'संयोजन पठन' : 'Combination reading') + '</span></div>' +
+   '<p class="pmeta">' + esc(meta) + '</p><div class="pdigits" aria-hidden="true">' + chips + '</div>' +
+   '<ul class="bullets">' + bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul></article>';
+ }
+
+ function comboGroups() {
+  var all = [1, 2, 3, 4, 5, 6, 7, 8, 9], pairs = [], triples = [], i, j, k;
+  for (i = 0; i < all.length; i++) for (j = i + 1; j < all.length; j++) {
+   pairs.push([all[i], all[j]]);
+   for (k = j + 1; k < all.length; k++) triples.push([all[i], all[j], all[k]]);
+  }
+  return [
+   { en: 'Single numbers', hi: 'एकल अंक', items: all.map(function (n) { return [n]; }) },
+   { en: 'Pairs', hi: 'जोड़े', items: pairs },
+   { en: 'Triples', hi: 'तिहरे', items: triples }
+  ];
+ }
+ function renderBrowse(lang) {
+  if (!predBrowse) return;
+  if (predBrowse.dataset.lang === lang && predBrowse.innerHTML) return;
+  predBrowse.dataset.lang = lang;
+  var hi = lang === 'hi';
+  var html = '<details class="predbrowse-box"><summary>' + (hi ? 'हर संयोजन देखें — एकल, जोड़े और तिहरे' : 'Browse every combination — singles, pairs and triples') + '</summary><div class="combo-groups">';
+  comboGroups().forEach(function (g) {
+   html += '<div class="combo-group"><h4>' + (hi ? g.hi : g.en) + '</h4><div class="combo-chips">' + g.items.map(function (arr) {
+    var q = arr.join(' '), hint = '';
+    DATA.predictions.forEach(function (p) { if (sortedKey(p.digits.split(' ').map(Number)) === sortedKey(arr)) hint = p.en.title; });
+    if (!hint) hint = q + (hi ? ' संयोजन' : ' combination');
+    return '<button type="button" class="pchip combo-chip" data-q="' + q + '" title="' + esc(hint) + '" aria-label="' + esc(hint) + '">' + q + '</button>';
+   }).join('') + '</div></div>';
+  });
+  html += '</div></details>';
+  predBrowse.innerHTML = html;
  }
 
  function runPredSearch(raw) {
@@ -636,24 +802,26 @@
   if (!predOut) return;
   var out = ui.lastSearch, lang = ui.searchLang, hi = lang === 'hi';
   $$('#predLang button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'); });
+   renderBrowse(lang);
   if (!out) {
-   predOut.innerHTML = '<div class="pempty"><h3>' + (hi ? 'कोई अंक या तल खोजें' : 'Search a number or plane') + '</h3><p>' + (hi ? 'एक अंक (जैसे <b>8</b>), आधा संयोजन (जैसे <b>6 7</b>) या पूरा तल (जैसे <b>6 7 5</b>) लिखें। पहले मिलते तल दिखते हैं; तल न मिलने पर अंकों के अपने अर्थ।' : 'Type one digit (like <b>8</b>), a partial combination (like <b>6 7</b>) or a full plane (like <b>6 7 5</b>). Matching planes come first; if no plane fits, you get the meaning of each number on its own.') + '</p></div>';
+   predOut.innerHTML = '<div class="pempty"><h3>' + (hi ? 'कोई भी संयोजन खोजें' : 'Search any combination') + '</h3><p>' + (hi ? 'एक अंक (<b>8</b>), जोड़ा (<b>6 7</b>), तल (<b>6 7 5</b>), दोहराव (<b>8 8</b>) या लंबा समूह (<b>1 2 3 4</b>) — कोई भी अंक 1–9 लिखें। हर संयोजन को अपना पठन मिलेगा, उसके बाद हर अंक का अलग अर्थ।' : 'Type any digits 1–9 — one number (<b>8</b>), a pair (<b>6 7</b>), a plane (<b>6 7 5</b>), repeats (<b>8 8</b>) or a longer set (<b>1 2 3 4</b>). Every combination gets its own reading, followed by each number on its own.') + '</p></div>';
    return;
   }
-  if (out.planes.length) {
-   var exact = out.planes.filter(function (x) { return x.complete; }), rest = out.planes.filter(function (x) { return !x.complete; }), html = '';
-   exact.forEach(function (x) { html += planeHTML(x, lang, true); });
-   if (rest.length) {
-    if (exact.length) html += '<p class="pmore">' + (hi ? 'इन अंकों से बनने वाले अन्य तल' : 'Other planes containing these digits') + '</p>';
-    rest.forEach(function (x) { html += planeHTML(x, lang, false); });
-   }
-   predOut.innerHTML = html; return;
+  var exact = out.planes.filter(function (x) { return x.complete; }), rest = out.planes.filter(function (x) { return !x.complete; }), html = '';
+  exact.forEach(function (x) { html += planeHTML(x, lang, true); });
+  var counts = multiset(out.query), distinctCount = Object.keys(counts).length;
+  if (!exact.length && distinctCount >= 2) html += comboHTML(out.query, lang, out.planes);
+  if (rest.length) {
+   html += '<p class="pmore">' + (exact.length ? (hi ? 'इन अंकों से बनने वाले अन्य तल' : 'Other planes containing these digits') : (hi ? 'इन अंकों वाले तल' : 'Planes containing these digits')) + '</p>';
+   rest.forEach(function (x) { html += planeHTML(x, lang, false); });
   }
-  var counts = multiset(out.query), order = [];
-  out.query.forEach(function (d) { if (order.indexOf(d) < 0) order.push(d); });
-  var html2 = '<div class="pempty"><h3>' + (hi ? 'इन अंकों से कोई तल नहीं बनता' : 'No plane matches ' + esc(out.query.join(' '))) + '</h3><p>' + (hi ? 'कोई तल इन अंकों से नहीं बनता। नीचे हर अंक का अपना अर्थ दिया है।' : 'No plane is built from these digits. Here is what each number means on its own.') + '</p></div>';
-  order.forEach(function (d) { html2 += digitHTML(d, counts[d], lang); });
-  predOut.innerHTML = html2;
+  if (!exact.length) {
+   var order = [];
+   out.query.forEach(function (d) { if (order.indexOf(d) < 0) order.push(d); });
+   if (distinctCount >= 2) html += '<p class="pmore">' + (hi ? 'हर अंक अलग से' : 'Each number on its own') + '</p>';
+   order.forEach(function (d) { html += digitHTML(d, counts[d], lang); });
+  }
+  predOut.innerHTML = html;
  }
 
  function openSearchModal() {
@@ -674,7 +842,12 @@
    runPredSearch(chip.dataset.q);
    if (predInput) { try { predInput.focus({ preventScroll: true }); } catch (err) { predInput.focus(); } }
   });
-  var pl = $('#predLang');
+  if (predBrowse) predBrowse.addEventListener('click', function (e) {
+    var chip = e.target.closest('.pchip'); if (!chip) return;
+    runPredSearch(chip.dataset.q);
+    if (predInput) { try { predInput.focus({ preventScroll: true }); } catch (err) { predInput.focus(); } }
+   });
+   var pl = $('#predLang');
   if (pl) pl.addEventListener('click', function (e) {
    var b = e.target.closest('button[data-lang]'); if (!b) return;
    ui.searchLang = b.dataset.lang; renderSearch();
@@ -707,28 +880,71 @@
  }
 
  /* ================= Tabs ================= */
- function setTab(name, focusTab) {
-  var isNew = name !== 'saved';
+ function renderTab(name, focusTab) {
+  var isNew = cleanTab(name) !== 'saved';
   tabNew.setAttribute('aria-selected', isNew ? 'true' : 'false'); tabNew.tabIndex = isNew ? 0 : -1;
   tabSaved.setAttribute('aria-selected', isNew ? 'false' : 'true'); tabSaved.tabIndex = isNew ? -1 : 0;
   panelNew.hidden = !isNew; panelSaved.hidden = isNew;
+  hstate.tab = isNew ? 'new' : 'saved';
   if (!isNew) renderSaved();
   if (focusTab) { try { (isNew ? tabNew : tabSaved).focus(); } catch (e) {} }
+ }
+ function setTab(name, focusTab) {
+  var tab = cleanTab(name), changed = tab !== hstate.tab;
+  renderTab(tab, focusTab);
+  var cs = currentHist();
+  if (changed || !cs) pushHistory({ tab: tab, modal: hstate.modal, years: hstate.years });
+  else hstate = normHist(cs);
+ }
+ function applyHistoryState(st) {
+  var s = normHist(st);
+  hstate = s;
+  renderTab(s.tab);
+  $$('.ymore').forEach(function (btn) { setYearOpen(btn, s.years.indexOf(+btn.dataset.year) >= 0); });
+  var validModal = (s.modal === 'cellModal' || s.modal === 'dailyModal' || s.modal === 'searchModal') ? s.modal : null;
+  if (validModal) {
+   if (validModal === 'searchModal' && !$('#searchModal').hidden) { /* already open */ }
+   else if ($('#' + validModal).hidden) showModal(validModal, validModal === 'searchModal' ? '#predInput' : null);
+  } else {
+   $$('.dmodal:not([hidden])').forEach(function (m) { hideModal(m.id); });
+  }
+ }
+ function initialHistoryState() {
+  var cs = currentHist();
+  if (cs) return cs;
+  var hash = '';
+  try { hash = (location.hash || '').replace(/^#/, ''); } catch (e) {}
+  return normHist({ tab: hash === 'saved' ? 'saved' : 'new', modal: null, years: [] });
+ }
+ function onPopState() {
+  historyClosing = false;
+  applyHistoryState(currentHist() || initialHistoryState());
  }
 
  /* ================= Event wiring ================= */
  function bindForm() {
   fName.addEventListener('input', function () { updateNameTotal(); clearErr('name'); });
   fDob.addEventListener('input', function () {
-   var v = maskDob(fDob.value);
-   if (v !== fDob.value) fDob.value = v;
+   applyTypedDob();
    syncPickerFromText(); clearErr('dob');
   });
-  fDob.addEventListener('blur', function () { clearErr('dob'); if (fDob.value) { var v = maskDob(fDob.value); if (v !== fDob.value) { fDob.value = v; syncPickerFromText(); } } });
+  fDob.addEventListener('blur', function () {
+   var p = CORE.parseDMY(fDob.value);
+   if (p) {
+    var formatted = CORE.formatDMY(p.d, p.m, p.y);
+    if (formatted !== fDob.value) fDob.value = formatted;
+    syncPickerFromText(); clearErr('dob');
+   } else if (!fDob.value.trim()) { syncPickerFromText(); clearErr('dob'); }
+  });
   fDobPicker.addEventListener('change', function () {
    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fDobPicker.value || '');
-   if (m) { fDob.value = m[3] + '-' + m[2] + '-' + m[1]; clearErr('dob'); }
+   if (m) {
+    fDob.value = m[3] + '-' + m[2] + '-' + m[1];
+    clearErr('dob');
+    try { fDob.focus({ preventScroll: true }); } catch (e) { try { fDob.focus(); } catch (_) {} }
+   }
   });
+  if (dobPickBtn) dobPickBtn.addEventListener('click', openDobPicker);
   [fFrom, fTo].forEach(function (el) {
    el.addEventListener('input', function () {
     var v = el.value.replace(/\D/g, '').slice(0, 4);
@@ -839,11 +1055,25 @@
   document.addEventListener('click', function (e) {
    var a = e.target.closest ? e.target.closest('a[href]') : null; if (!a) return;
    var href = a.getAttribute('href') || '';
+    if (href.charAt(0) === '#') {
+     var target = href.length > 1 ? document.querySelector(href) : null;
+     if (target) {
+      e.preventDefault();
+      scrollToTarget(target, href === '#main' ? 0 : undefined);
+      if (target.focus) { try { target.focus({ preventScroll: true }); } catch (err) {} }
+     }
+    }
    if (href.indexOf('index.html') === 0 && !e.defaultPrevented) { /* normal navigation, sign-in is kept */ }
   });
   window.addEventListener('storage', function (e) {
    if (e.key === AUTH_KEY && !e.newValue) { location.replace('index.html?login=1'); }
   });
+ }
+
+ function bindHistory() {
+  window.addEventListener('popstate', onPopState);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) onPopState(); });
+  window.addEventListener('pagehide', destroyLenis);
  }
 
  function init() {
@@ -853,7 +1083,11 @@
   renderSaved();
   renderSearch();
   bindForm(); bindResults(); bindTabs(); bindSaved(); bindModals(); bindMisc(); bindSearch();
-  setTab('new');
+  bindHistory(); initLenis();
+  try { var todayD = new Date(); fDobPicker.max = todayD.getFullYear() + '-' + CORE.pad(todayD.getMonth() + 1, 2) + '-' + CORE.pad(todayD.getDate(), 2); } catch (e) {}
+  hstate = initialHistoryState();
+  replaceHistory(hstate);
+  renderTab(hstate.tab);
   if (auth.method === 'google') { setTimeout(function () { toast('Signed in as ' + auth.name + '.'); }, 500); }
  }
 
