@@ -9,8 +9,19 @@
 
   var YEAR_DAYS = 365.25, DAY_MS = 86400000;
 
-  /* Classic Lo Shu square: each number keeps its fixed place in the 3x3 grid. */
-  var LO_SHU = [[4, 9, 2], [3, 5, 7], [8, 1, 6]];
+  /* Vedic grid square (4-9-2 / 3-5-7 / 8-1-6): each number keeps its fixed planetary place in the 3x3 Vedic grid. */
+  var VEDIC_GRID = [[4, 9, 2], [3, 5, 7], [8, 1, 6]];
+  var LO_SHU = VEDIC_GRID;
+
+  /* Grid types the dashboard can create. To add a future type: add its flags here and its
+     labels/descriptions in numerology-data.js `gridTypes` — the form options, badge, hints
+     and saved profiles pick it up automatically.
+     addDriver/addDestiny: also place the Basic (Mulank) / Destiny (Bhagyank) number in its cell. */
+  var GRID_TYPES = {
+    vedic: { id: "vedic", addDriver: true, addDestiny: true },
+    loshu: { id: "loshu", addDriver: false, addDestiny: false }
+  };
+  function gridTypeDef(type) { return GRID_TYPES[type] || GRID_TYPES.vedic; }
 
   /* Vimshottari year lengths (total 120 years) used for the Dasha timelines. */
   var VIM_ORDER = ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];
@@ -63,27 +74,31 @@
   }
 
   /* Counts of each digit 1-9 in DDMMYYYY, plus the Basic and Destiny numbers.
-     The grid contains only the digits actually present in the date (zeroes ignored).
-     Basic and Destiny are derived from the date and highlighted in the grid when that
-     digit is present; they are not added into the counts. */
-  function countsForDate(d, m, y) {
-    var str = pad(d, 2) + pad(m, 2) + pad(y, 4), counts = {}, dateDigits = [];
-    function add(n) { if (n >= 1 && n <= 9) { counts[n] = (counts[n] || 0) + 1; dateDigits.push(n); } }
+     A Vedic grid is built from the digits of the date (zeroes ignored) plus the Basic (Mulank) and Destiny (Bhagyank) numbers placed in their cells.
+     birthCounts keeps the pure birth-date digits; counts is the selected grid type's total,
+     including the added Basic/Destiny digits. */
+  function countsForDate(d, m, y, type) {
+    var str = pad(d, 2) + pad(m, 2) + pad(y, 4), counts = {}, birthCounts = {}, dateDigits = [];
+    function add(n) { if (n >= 1 && n <= 9) { birthCounts[n] = (birthCounts[n] || 0) + 1; counts[n] = birthCounts[n]; dateDigits.push(n); } }
     for (var i = 0; i < str.length; i++) add(+str[i]);
     var driver = basicNumber(d), destiny = destinyNumber(d, m, y);
-    return { driver: driver, destiny: destiny, counts: counts, dateDigits: dateDigits };
+    var def = gridTypeDef(type);
+    if (def.addDriver) counts[driver] = (counts[driver] || 0) + 1;
+    if (def.addDestiny) counts[destiny] = (counts[destiny] || 0) + 1;
+    return { driver: driver, destiny: destiny, type: def.id, counts: counts, birthCounts: birthCounts, dateDigits: dateDigits };
   }
 
-  /* 3x3 Lo Shu grid for a date. Empty cells have count 0; repeats show as "22", "888" and so on. */
-  function buildGrid(d, m, y) {
-    var info = countsForDate(d, m, y);
-    var cells = LO_SHU.map(function (row) {
+  /* 3x3 Vedic grid for a date: birth-date digits plus Basic/Destiny placements. Empty cells have count 0; repeats show as "22", "888" and so on. */
+  function buildGrid(d, m, y, type) {
+    var info = countsForDate(d, m, y, type);
+    var cells = VEDIC_GRID.map(function (row) {
       return row.map(function (n) {
         var c = info.counts[n] || 0;
-        return { n: n, count: c, text: c ? String(n).repeat(c) : "", basic: n === info.driver, destiny: n === info.destiny };
+        var bc = info.birthCounts[n] || 0, added = c - bc;
+        return { n: n, count: c, birthCount: bc, added: added, text: c ? String(n).repeat(c) : "", birthText: bc ? String(n).repeat(bc) : "", basic: n === info.driver, destiny: n === info.destiny };
       });
     });
-    return { driver: info.driver, destiny: info.destiny, counts: info.counts, dateDigits: info.dateDigits, cells: cells };
+    return { driver: info.driver, destiny: info.destiny, type: info.type, counts: info.counts, birthCounts: info.birthCounts, dateDigits: info.dateDigits, cells: cells };
   }
 
   /* ---------- Dasha timelines ----------
@@ -159,7 +174,7 @@
   }
 
   return {
-    YEAR_DAYS: YEAR_DAYS, DAY_MS: DAY_MS, LO_SHU: LO_SHU, VIM_ORDER: VIM_ORDER, VIM_YEARS: VIM_YEARS,
+    YEAR_DAYS: YEAR_DAYS, DAY_MS: DAY_MS, LO_SHU: LO_SHU, VEDIC_GRID: VEDIC_GRID, GRID_TYPES: GRID_TYPES, gridTypeDef: gridTypeDef, VIM_ORDER: VIM_ORDER, VIM_YEARS: VIM_YEARS,
     PLANET_NUM: PLANET_NUM, NUM_PLANET: NUM_PLANET, MONTHS: MONTHS, WEEKDAYS: WEEKDAYS,
     reduce: reduce, digitSum: digitSum, pad: pad, daysInMonth: daysInMonth, formatDMY: formatDMY, formatDate: formatDate,
     parseDMY: parseDMY, basicNumber: basicNumber, destinyNumber: destinyNumber, personalYear: personalYear,

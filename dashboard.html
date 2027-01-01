@@ -80,10 +80,12 @@
      <p class="eyebrow">New User</p>
      <h2>Vedic Numerology Grid</h2>
     </div>
-    <span class="nuform-badge" title="The 3 × 3 Lo Shu square: 4 9 2 / 3 5 7 / 8 1 6">Lo Shu 3 × 3</span>
+    <span class="nuform-badge" id="gridBadge" title="The 3 × 3 Vedic grid: 4 9 2 / 3 5 7 / 8 1 6">Vedic Grid 3 × 3</span>
    </div>
 
-   <div class="nugrid">
+   <div class="gridopts" id="gridTypeOpts" role="radiogroup" aria-label="Grid type"></div>
+    <p class="griddsc" id="gridTypeDesc" aria-live="polite"></p>
+    <div class="nugrid">
     <div class="nufield nugrid-name">
      <label for="fName">Full Name</label>
      <input id="fName" name="name" type="text" autocomplete="name" maxlength="70" placeholder="Enter your full name" aria-describedby="nameTotal nameErr" required>

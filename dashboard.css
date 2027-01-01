@@ -115,6 +115,19 @@ button{font-family:inherit}
 .nuform-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:20px}
 .nuform-head h2{font-size:clamp(25px,3vw,33px);line-height:1.1}
 .nuform-badge{flex:none;font:800 10.5px/1 var(--font-body);letter-spacing:.12em;text-transform:uppercase;color:var(--marigold-deep);background:var(--marigold-soft);border:1px solid rgba(226,148,42,.4);padding:8px 11px;border-radius:999px;white-space:nowrap;margin-top:4px}
+.gridopts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:8px}
+.gridopt{position:relative;display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1.5px solid var(--line-strong);border-radius:14px;background:#fff;color:var(--ink);cursor:pointer;transition:border-color .16s,background .16s,box-shadow .16s}
+.gridopt:hover{border-color:var(--teal)}
+.gridopt input{position:absolute;opacity:0;width:1px;height:1px;margin:0}
+.gridopt:focus-within{outline:2px solid var(--teal);outline-offset:2px}
+.gridopt:has(input:checked){border-color:var(--teal);background:var(--teal-tint);box-shadow:0 10px 22px -16px rgba(15,107,106,.55)}
+.gridopt-dot{flex:none;width:16px;height:16px;margin-top:2px;border-radius:50%;border:2px solid var(--line-strong);background:#fff}
+.gridopt:has(input:checked) .gridopt-dot{border-color:var(--teal);background:var(--teal);box-shadow:inset 0 0 0 3px #fff}
+.gridopt-tx{display:flex;flex-direction:column;gap:2px;min-width:0}
+.gridopt-tx strong{font:700 14.5px/1.25 var(--font-body);color:var(--ink)}
+.gridopt-tx small{font-size:12px;line-height:1.4;color:var(--mute)}
+.gridopt:has(input:checked) .gridopt-tx small{color:var(--ink-soft)}
+.griddsc{font-size:12.5px;line-height:1.55;color:var(--mute);margin:0 0 16px;max-width:78ch}
 .nugrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 18px}
 .nugrid-name,.nugrid-dob,.nugrid-yerr{grid-column:1 / -1}
 .nufield{display:flex;flex-direction:column;min-width:0}
@@ -192,6 +205,8 @@ button.gtile:active{transform:translateY(0)}
 .gtile[data-len="7"]{--k:.38}
 .gtile[data-len="8"]{--k:.33}
 .gtile-main{font-size:calc(var(--fs) * var(--k,1))}
+.gtile-added{display:inline-grid;place-items:center;min-width:.8em;height:.8em;padding:0 .1em;margin-left:.07em;border:1.5px solid currentColor;border-radius:999px;font-size:.52em;line-height:1;vertical-align:super}
+.gtile-main .gtile-added:not(.gtile-added-sup){font-size:1em;vertical-align:baseline;height:.94em;min-width:.94em}
 .gtile-tag{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);font:800 9px/1 var(--font-body);letter-spacing:.09em;text-transform:uppercase;padding:3px 6px;border-radius:999px;background:rgba(255,255,255,.72);white-space:nowrap}
 .gtile.is-basic{background:var(--blue-soft);border-color:var(--blue-line);color:var(--blue-ink)}
 .gtile.is-destiny{background:var(--green-soft);border-color:var(--green-line);color:var(--green-ink)}
@@ -491,6 +506,7 @@ button.drow[aria-pressed="true"]:not(.is-current) .dplanet{background:var(--teal
   .nuactions{grid-template-columns:1fr 1.35fr}
   .nuactions #nuSave{grid-column:1 / -1}
   .nuform-head{flex-wrap:wrap;gap:10px}
+  .gridopts{grid-template-columns:1fr}
   .card,.dcard{border-radius:20px}
   .ycard{padding:17px 16px 16px;border-radius:20px}
   .yhead h4{font-size:28px}

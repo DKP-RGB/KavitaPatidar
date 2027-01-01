@@ -14,6 +14,20 @@
       7: { en: "Ketu", hi: "केतु" }, 8: { en: "Saturn", hi: "शनि" }, 9: { en: "Mars", hi: "मंगल" }
     },
 
+    /* Grid types offered in the New User form. Behaviour flags live in numerology-core.js
+       (GRID_TYPES); this is only the wording. Add a future type here + its flags there. */
+    gridTypes: {
+      vedic: {
+        en: { label: "Vedic Grid", short: "Birth digits + Basic & Destiny placements", desc: "Birth-date digits (zeroes ignored) plus your Basic (Mulank) and Destiny (Bhagyank) numbers placed in their cells — added digits are circled." },
+        hi: { label: "वैदिक ग्रिड", short: "जन्म अंक + मूलांक व भाग्यांक", desc: "जन्म तिथि के अंक (शून्य छोड़कर) और आपके मूलांक व भाग्यांक अंक — जोड़े गए अंक घेरे में दिखते हैं।" }
+      },
+      loshu: {
+        en: { label: "Lo Shu Grid", short: "Birth-date digits only", desc: "Only the digits of the birth date (zeroes ignored) in the 3 × 3 square. Basic and Destiny highlight when those digits appear." },
+        hi: { label: "लो शू ग्रिड", short: "केवल जन्म तिथि के अंक", desc: "केवल जन्म तिथि के अंक (शून्य छोड़कर)। मूलांक और भाग्यांक अंक उपस्थित होने पर हाईलाइट होते हैं।" }
+      }
+    },
+    gridTypeOrder: ["vedic", "loshu"],
+
     /* Number meanings for the grid cells. base = single number, double = two repeats, triple = three or more */
     digits: {
       1: {

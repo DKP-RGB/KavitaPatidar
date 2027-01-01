@@ -25,8 +25,8 @@
 
  /* ================= State ================= */
  var state = { result: null, profiles: [] };
- var ui = { mdIndex: null, adIndex: null, cellLang: 'en', searchLang: 'en', lastSearch: null };
- var cell = { n: 1, count: 1, flag: '', ctx: '' };
+ var ui = { mdIndex: null, adIndex: null, cellLang: 'en', searchLang: 'en', gridType: 'vedic', lastSearch: null };
+ var cell = { n: 1, count: 1, birth: 0, added: 0, flag: '', ctx: '' };
  var toastTimer = null;
 
  var results = $('#results'), emptyState = $('#emptyState'), nuForm = $('#nuForm'), nuHint = $('#nuHint');
@@ -37,6 +37,7 @@
  var panelNew = $('#panelNew'), panelSaved = $('#panelSaved'), savedList = $('#savedList'), savedCount = $('#savedCount'), savedNew = $('#savedNew');
  var predInput = $('#predInput'), predForm = $('#predForm'), predOut = $('#predOut'), predSugg = $('#predSugg'), predBrowse = $('#predBrowse');
  var toastEl = $('#toast');
+ var gridTypeOpts = $('#gridTypeOpts'), gridTypeDesc = $('#gridTypeDesc'), gridBadge = $('#gridBadge');
 
  /* ================= Small helpers ================= */
  function planet(lang, n) { var p = DATA.planets[n]; return p ? (p[lang] || p.en) : ''; }
@@ -168,6 +169,37 @@
   }
  }
 
+ function gridTypeText(type, field, lang) {
+  var t = DATA.gridTypes && DATA.gridTypes[type];
+  if (!t) return '';
+  var x = t[lang || 'en'] || t.en || {};
+  return x[field] || (t.en && t.en[field]) || '';
+ }
+ function buildGridOptions() {
+  if (!gridTypeOpts) return;
+  var order = (DATA.gridTypeOrder || []).filter(function (id) { return DATA.gridTypes && DATA.gridTypes[id]; });
+  if (!order.length && DATA.gridTypes) order = Object.keys(DATA.gridTypes);
+  if (!order.length) order = ['vedic'];
+  gridTypeOpts.innerHTML = order.map(function (id) {
+   var t = (DATA.gridTypes && DATA.gridTypes[id] && DATA.gridTypes[id].en) || {};
+   return '<label class="gridopt"><input type="radio" name="gridType" value="' + esc(id) + '"' + (id === ui.gridType ? ' checked' : '') + '><span class="gridopt-dot" aria-hidden="true"></span><span class="gridopt-tx"><strong>' + esc(t.label || id) + '</strong><small>' + esc(t.short || '') + '</small></span></label>';
+  }).join('');
+ }
+ function syncGridTypeUI() {
+  var def = CORE.gridTypeDef ? CORE.gridTypeDef(ui.gridType) : null;
+  if (def) ui.gridType = def.id;
+  var label = gridTypeText(ui.gridType, 'label', 'en'), desc = gridTypeText(ui.gridType, 'desc', 'en');
+  if (gridBadge) { gridBadge.textContent = (label || ui.gridType) + ' 3 × 3'; if (desc) gridBadge.setAttribute('title', desc); }
+  if (gridTypeDesc) gridTypeDesc.textContent = desc;
+  if (gridTypeOpts) $$('input[name="gridType"]', gridTypeOpts).forEach(function (r) { r.checked = r.value === ui.gridType; });
+ }
+ function setGridType(type, regen) {
+  var def = CORE.gridTypeDef ? CORE.gridTypeDef(type) : null;
+  ui.gridType = def ? def.id : type;
+  syncGridTypeUI();
+  if (regen && state.result && validate().ok) doGenerate({ scroll: false });
+ }
+
  /* ================= Validation ================= */
  function validate() {
   var errs = { name: '', dob: '', years: '' };
@@ -187,7 +219,7 @@
   else if (from > to) errs.years = 'From Year must be the same as or earlier than To Year.';
   else if (to - from > 30) errs.years = 'Please keep the range to 30 years or fewer (To Year − From Year ≤ 30).';
   var ok = !errs.name && !errs.dob && !errs.years;
-  return { errs: errs, ok: ok, name: name, dob: dob, dobStr: dobStr, from: from, to: to, key: ok ? (name.toLowerCase().replace(/\s+/g, ' ') + '|' + dobStr + '|' + from + '|' + to) : '' };
+  return { errs: errs, ok: ok, name: name, dob: dob, dobStr: dobStr, from: from, to: to, key: ok ? (name.toLowerCase().replace(/\s+/g, ' ') + '|' + dobStr + '|' + from + '|' + to + '|' + ui.gridType) : '' };
  }
  function showErrors(errs) {
   nameErr.textContent = errs.name || ''; fName.setAttribute('aria-invalid', errs.name ? 'true' : 'false');
@@ -219,15 +251,15 @@
    return false;
   }
   clearErrors();
-  var grid = CORE.buildGrid(v.dob.d, v.dob.m, v.dob.y);
+  var grid = CORE.buildGrid(v.dob.d, v.dob.m, v.dob.y, ui.gridType);
   var timeline = CORE.buildTimeline(new Date(v.dob.y, v.dob.m - 1, v.dob.d), grid.driver);
   var nameT = CORE.nameTotal(v.name, DATA.chaldean);
   var yearly = [];
   for (var y = v.from; y <= v.to; y++) {
    var dd = CORE.clampDay(v.dob.d, v.dob.m, y);
-   yearly.push({ year: y, d: dd, grid: CORE.buildGrid(dd, v.dob.m, y) });
+   yearly.push({ year: y, d: dd, grid: CORE.buildGrid(dd, v.dob.m, y, ui.gridType) });
   }
-  var r = { key: v.key, name: v.name, dobStr: v.dobStr, dob: v.dob, from: v.from, to: v.to, grid: grid, timeline: timeline, nameT: nameT, yearly: yearly };
+  var r = { gridType: ui.gridType, key: v.key, name: v.name, dobStr: v.dobStr, dob: v.dob, from: v.from, to: v.to, grid: grid, timeline: timeline, nameT: nameT, yearly: yearly };
   r.insights = buildInsights(r);
   state.result = r;
   ui.mdIndex = null; ui.adIndex = null;
@@ -250,7 +282,7 @@
   }
   if (!state.result || state.result.key !== v.key) { if (!doGenerate({ scroll: false })) return; }
   var r = state.result;
-  var prof = { id: r.key, name: r.name, dob: r.dobStr, from: r.from, to: r.to, savedAt: Date.now(), basic: r.grid.driver, destiny: r.grid.destiny, nameTotal: r.nameT.total, nameNumber: r.nameT.number };
+  var prof = { id: r.key, gridType: r.gridType || ui.gridType, name: r.name, dob: r.dobStr, from: r.from, to: r.to, savedAt: Date.now(), basic: r.grid.driver, destiny: r.grid.destiny, nameTotal: r.nameT.total, nameNumber: r.nameT.number };
   var idx = -1;
   for (var i = 0; i < state.profiles.length; i++) { if (state.profiles[i].id === prof.id) { idx = i; break; } }
   if (idx >= 0) { prof.savedAt = state.profiles[idx].savedAt || prof.savedAt; state.profiles[idx] = prof; }
@@ -266,6 +298,7 @@
   updateNameTotal();
   syncPickerFromText();
   clearErrors();
+  ui.gridType = 'vedic'; syncGridTypeUI();
   state.result = null; ui.mdIndex = null; ui.adIndex = null;
   results.hidden = true; results.innerHTML = '';
   emptyState.hidden = false;
@@ -278,6 +311,7 @@
   var p = null;
   state.profiles.forEach(function (x) { if (x.id === id) p = x; });
   if (!p) { toast('That profile is no longer saved.'); renderSaved(); return; }
+  ui.gridType = p.gridType || 'vedic'; syncGridTypeUI();
   fName.value = p.name; updateNameTotal();
   fDob.value = p.dob; syncPickerFromText();
   fFrom.value = String(p.from); fTo.value = String(p.to);
@@ -301,12 +335,19 @@
     if (c.basic) cls += ' is-basic';
     if (c.destiny) cls += ' is-destiny';
     if (c.basic && c.destiny) cls += ' is-both';
-    var main = '<span class="gtile-main">' + (c.count ? esc(c.text) : String(c.n)) + '</span>';
+    var mainInner = '';
+     if (c.birthCount) mainInner += '<span class="gtile-birth">' + esc(c.birthText) + '</span>';
+     if (c.added) mainInner += '<span class="gtile-added' + (c.birthCount ? ' gtile-added-sup' : '') + '">' + esc(String(c.n).repeat(c.added)) + '</span>';
+     var main = '<span class="gtile-main">' + (c.count ? mainInner : String(c.n)) + '</span>';
     if (!c.count) return '<span class="' + cls + '" aria-hidden="true">' + main + '</span>';
     var flag = c.basic && c.destiny ? 'both' : c.basic ? 'basic' : c.destiny ? 'destiny' : '';
     var tag = flag === 'both' ? 'Both' : flag === 'basic' ? 'Basic' : flag === 'destiny' ? 'Destiny' : '';
-    var label = 'Digit ' + c.n + ', appears ' + c.count + (c.count === 1 ? ' time' : ' times') + (flag === 'both' ? ', both Basic and Destiny number' : flag ? ', ' + flag + ' number' : '') + '. Read meaning.';
-    return '<button type="button" class="' + cls + '" data-n="' + c.n + '" data-count="' + c.count + '" data-flag="' + flag + '" data-ctx="' + esc(ctx) + '" data-len="' + len + '" aria-label="' + esc(label) + '" aria-haspopup="dialog">' + main + (tag ? '<span class="gtile-tag">' + tag + '</span>' : '') + '</button>';
+    var occ = 'appears ' + c.count + (c.count === 1 ? ' time' : ' times');
+     if (c.birthCount === 0) occ = 'not in the birth date, placed in the Vedic grid as your ' + (flag === 'both' ? 'Basic and Destiny' : flag) + ' number';
+     else if (c.added) occ = 'appears ' + c.birthCount + (c.birthCount === 1 ? ' time' : ' times') + ' in the birth date and ' + c.added + ' more as your ' + (flag === 'both' ? 'Basic and Destiny' : flag) + ' number';
+     else if (flag) occ += flag === 'both' ? ', both Basic and Destiny number' : ', ' + flag + ' number';
+     var label = 'Digit ' + c.n + ', ' + occ + '. Read meaning.';
+    return '<button type="button" class="' + cls + '" data-n="' + c.n + '" data-count="' + c.count + '" data-birth="' + (c.birthCount || 0) + '" data-added="' + (c.added || 0) + '" data-flag="' + flag + '" data-ctx="' + esc(ctx) + '" data-len="' + len + '" aria-label="' + esc(label) + '" aria-haspopup="dialog">' + main + (tag ? '<span class="gtile-tag">' + tag + '</span>' : '') + '</button>';
    }).join('');
   }).join('');
  }
@@ -322,8 +363,8 @@
   return '<div class="dcard grid-card">' +
    '<div class="grid-card-head"><h3>Vedic Numerology Grid</h3>' +
    '<div class="legend" aria-label="Grid legend"><span><i class="lg-basic"></i>Basic / Driver</span><span><i class="lg-destiny"></i>Destiny / Conductor</span><span><i class="lg-both"></i>Both</span><span><i class="lg-off"></i>Not present</span></div></div>' +
-   '<div class="grid9" role="group" aria-label="' + esc(gridSummary(r.grid, 'Birth grid for ' + r.dobStr)) + '">' + gridTilesHTML(r.grid, 'Birth grid (' + r.dobStr + ')') + '</div>' +
-   '<p class="grid-hint">Tap any number tile to read its meaning in English or Hindi. Tiles contain only digits from the date itself (zeroes ignored); blue and green highlight your Basic and Destiny numbers when that digit appears in the date. Dashed tiles are positions not present in this date.</p>' +
+   '<div class="grid9" role="group" aria-label="' + esc(gridSummary(r.grid, ((r.gridType === 'loshu' ? 'Lo Shu grid for ' : 'Vedic grid for ') + r.dobStr))) + '">' + gridTilesHTML(r.grid, ((r.gridType === 'loshu' ? 'Lo Shu grid (' : 'Vedic grid (') + r.dobStr + ')')) + '</div>' +
+   '<p class="grid-hint">Tap any number tile to read its meaning in English or Hindi. ' + (r.gridType === 'loshu' ? 'This Lo Shu grid places only the digits of the date (zeroes ignored). Blue and green highlight your Basic and Destiny numbers when those digits appear in the date; dashed tiles are absent numbers.' : 'This Vedic grid places the digits of the date (zeroes ignored) plus your Basic (Mulank) and Destiny (Bhagyank) numbers — circled digits are the added Basic/Destiny numbers, highlighted blue and green. Dashed tiles are numbers absent from this Vedic grid.') + '</p>' +
   '</div>';
  }
 
@@ -419,7 +460,7 @@
  }
 
  function resHeadHTML(r) {
-  return '<div class="res-head"><div><p class="eyebrow">Reading for</p><h2>' + esc(r.name) + '</h2><p class="res-meta">Born <b>' + r.dobStr + '</b> · Years <b>' + r.from + '–' + r.to + '</b> · ' + (r.to - r.from + 1) + ' yearly grids</p></div>' +
+  return '<div class="res-head"><div><p class="eyebrow">Reading for</p><h2>' + esc(r.name) + '</h2><p class="res-meta">Born <b>' + r.dobStr + '</b> · Years <b>' + r.from + '–' + r.to + '</b> · ' + (r.to - r.from + 1) + ' yearly grids · ' + esc(gridTypeText(r.gridType || ui.gridType, 'label', 'en') || r.gridType || ui.gridType) + '</p></div>' +
    '<div class="res-head-side"><span class="chip blue">Basic <b>' + r.grid.driver + '</b></span><span class="chip green">Destiny <b>' + r.grid.destiny + '</b></span><span class="chip gold">Name <b>' + r.nameT.total + ' Σ ' + r.nameT.number + '</b></span></div></div>';
  }
 
@@ -488,7 +529,7 @@
  }
 
  /* ================= Monthly grids and daily details ================= */
- function monthGrid(r, year, month) { return CORE.buildGrid(CORE.clampDay(r.dob.d, month, year), month, year); }
+ function monthGrid(r, year, month) { return CORE.buildGrid(CORE.clampDay(r.dob.d, month, year), month, year, r.gridType || ui.gridType); }
 
  function renderMonths(year) {
   var r = state.result; if (!r) return;
@@ -593,9 +634,18 @@
   $('#cellTitle').textContent = cellTitleFor(n, count, lang);
   $('#cellKw').textContent = d.keywords;
   $('#cellBadge').textContent = count > 1 && count <= 3 ? String(n).repeat(count) : String(n);
-  var note;
-  if (hi) note = 'इस ग्रिड में अंक ' + n + ' ' + (count === 1 ? 'एक बार' : count === 2 ? 'दो बार' : count + ' बार') + ' आता है।' + flagText(cell.flag, lang);
-  else note = 'Digit ' + n + ' appears ' + (count === 1 ? 'once' : count === 2 ? 'twice' : count + ' times') + (cell.ctx ? ' in the ' + cell.ctx : ' in this grid') + '.' + flagText(cell.flag, lang);
+  var birth = cell.birth || 0, added = cell.added || 0;
+   var flagEn = cell.flag === 'both' ? 'Basic and Destiny' : cell.flag === 'basic' ? 'Basic' : cell.flag === 'destiny' ? 'Destiny' : '';
+   var flagHi = cell.flag === 'both' ? 'मूलांक (Basic) और भाग्यांक (Destiny)' : cell.flag === 'basic' ? 'मूलांक (Basic)' : cell.flag === 'destiny' ? 'भाग्यांक (Destiny)' : '';
+   var note;
+  if (hi) {
+    if (added && !birth) note = 'अंक ' + n + ' जन्म तिथि में नहीं है; यह आपके ' + flagHi + ' अंक के रूप में वैदिक ग्रिड में रखा गया है।' + flagText(cell.flag, lang);
+    else if (added) note = 'अंक ' + n + ' जन्म तिथि में ' + birth + ' बार और आपके ' + flagHi + ' अंक के रूप में ' + added + ' बार रखा गया है — वैदिक ग्रिड में कुल ' + count + ' बार।' + flagText(cell.flag, lang);
+    else note = 'इस ग्रिड में अंक ' + n + ' ' + (count === 1 ? 'एक बार' : count === 2 ? 'दो बार' : count + ' बार') + ' आता है।' + flagText(cell.flag, lang);
+   }
+  else if (added && !birth) note = 'Digit ' + n + ' is not in the birth date itself; it is placed in the Vedic grid as your ' + flagEn + ' number' + (cell.ctx ? ' for the ' + cell.ctx : '') + '.' + flagText(cell.flag, lang);
+   else if (added) note = 'Digit ' + n + ' appears ' + birth + (birth === 1 ? ' time' : ' times') + ' in the birth date and ' + added + ' more as your ' + flagEn + ' number — ' + count + ' in the Vedic grid' + (cell.ctx ? ' (' + cell.ctx + ')' : '') + '.' + flagText(cell.flag, lang);
+   else note = 'Digit ' + n + ' appears ' + (count === 1 ? 'once' : count === 2 ? 'twice' : count + ' times') + (cell.ctx ? ' in the ' + cell.ctx : ' in this grid') + '.' + flagText(cell.flag, lang);
   $('#cellNote').textContent = note;
   var bullets = d.base.concat(count === 2 ? d.double : count >= 3 ? d.triple : []);
   $('#cellList').innerHTML = bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('');
@@ -603,7 +653,7 @@
   $$('#cellLang button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.lang === lang ? 'true' : 'false'); });
  }
  function openCell(o) {
-  cell = { n: o.n, count: o.count, flag: o.flag || '', ctx: o.ctx || '' };
+  cell = { n: o.n, count: o.count, birth: o.birth || 0, added: o.added || 0, flag: o.flag || '', ctx: o.ctx || '' };
   renderCell();
   openModal('cellModal');
  }
@@ -953,6 +1003,10 @@
    });
   });
   nuForm.addEventListener('submit', function (e) { e.preventDefault(); doGenerate(); });
+  if (gridTypeOpts) gridTypeOpts.addEventListener('change', function (e) {
+   var r = e.target && e.target.closest ? e.target.closest('input[name="gridType"]') : null;
+   if (r) setGridType(r.value, true);
+  });
   nuClear.addEventListener('click', clearForm);
   nuSave.addEventListener('click', saveProfile);
  }
@@ -962,7 +1016,7 @@
    var t = e.target;
    var tie = t.closest ? t.closest('button.gtile[data-n]') : null;
    if (tie && results.contains(tie)) {
-    openCell({ n: +tie.dataset.n, count: +tie.dataset.count, flag: tie.dataset.flag || '', ctx: tie.dataset.ctx || '' });
+    openCell({ n: +tie.dataset.n, count: +tie.dataset.count, birth: +tie.dataset.birth || 0, added: +tie.dataset.added || 0, flag: tie.dataset.flag || '', ctx: tie.dataset.ctx || '' });
     return;
    }
    var more = t.closest ? t.closest('.ymore') : null;
@@ -1083,7 +1137,7 @@
   renderSaved();
   renderSearch();
   bindForm(); bindResults(); bindTabs(); bindSaved(); bindModals(); bindMisc(); bindSearch();
-  bindHistory(); initLenis();
+  bindHistory(); initLenis(); buildGridOptions(); syncGridTypeUI();
   try { var todayD = new Date(); fDobPicker.max = todayD.getFullYear() + '-' + CORE.pad(todayD.getMonth() + 1, 2) + '-' + CORE.pad(todayD.getDate(), 2); } catch (e) {}
   hstate = initialHistoryState();
   replaceHistory(hstate);
